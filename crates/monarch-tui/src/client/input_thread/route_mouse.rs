@@ -33,9 +33,14 @@ pub(super) fn route_mouse(p: &InputParams, pipe: &mut Pipeline, event: &MouseEve
         pipe.log.focused(event, &view, other);
         let _ = p.link.send(&ClientMsg::Focus(other));
         if matches!(event.kind, MouseKind::Press(MouseButton::Right)) {
-            // The menu acts on the focused pane: the one just clicked,
-            // where nothing is selected.
-            open_menu(p, event.col, event.row, true);
+            // The menu acts on the focused pane: the one just clicked.
+            send_mouse(
+                p,
+                MouseAction::Menu {
+                    col: event.col,
+                    row: event.row,
+                },
+            );
         } else {
             pipe.focusing = true;
         }
@@ -136,22 +141,12 @@ fn send_mouse(p: &InputParams, action: MouseAction) {
             return;
         }
         MouseAction::Menu { col, row } => {
-            open_menu(p, col, row, false);
+            // Like a pop-up key: what follows goes to the menu.
+            p.focus.set_overlay(true);
+            let _ = p.events.send(ClientEvent::Menu { col, row });
             return;
         }
         MouseAction::Ignore => return,
     };
     let _ = p.link.send(&msg);
-}
-
-/// Opens the menu at host cell (`col`, `row`); `refocused` when the click
-/// moved focus to another pane. Like a pop-up key: what follows goes to
-/// the menu.
-fn open_menu(p: &InputParams, col: u16, row: u16, refocused: bool) {
-    p.focus.set_overlay(true);
-    let _ = p.events.send(ClientEvent::Menu {
-        col,
-        row,
-        refocused,
-    });
 }

@@ -1,7 +1,6 @@
 //! The right-click menu in the client: opening it, and the clicks and
 //! keys it takes while open.
 
-use monarch_core::Action;
 use monarch_proto::ScreenSize;
 use ratatui::layout::Rect;
 
@@ -12,15 +11,10 @@ use crate::{
 };
 
 impl AttachApp {
-    /// A right-click: the menu opens at the pointer, offering to ask about
-    /// the selection when there is one in the pane clicked (`refocused`:
-    /// the click moved focus away from it, which drops it).
-    pub(super) fn open_menu(&mut self, col: u16, row: u16, refocused: bool) {
-        if refocused {
-            self.selection = None;
-        }
-        let ask = self.selection.is_some_and(|s| !s.is_empty());
-        self.popups.menu = Some(ContextMenu::new(&self.opts.keymap, col, row, ask));
+    /// A right-click: the menu opens at the pointer.
+    pub(super) fn open_menu(&mut self, col: u16, row: u16) {
+        self.popups.menu = Some(ContextMenu::new(&self.opts.keymap, col, row));
+        self.selection = None;
         self.focus.set_overlay(true);
         self.dirty = true;
     }
@@ -56,13 +50,9 @@ impl AttachApp {
                 match step {
                     // The menu is no list: nothing to answer.
                     PickerStep::Open | PickerStep::Answer(..) => self.dirty = true,
-                    // The selection stays, as a bare terminal's does.
                     PickerStep::Close => self.close_menu(),
                     PickerStep::Run(action) => {
                         self.close_menu();
-                        if action != Action::Ask {
-                            self.selection = None;
-                        }
                         return self.run_action(action);
                     }
                 }
