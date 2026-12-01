@@ -2,7 +2,7 @@
 //! and `next-blocked` cycles through.
 
 use monarch_core::{AgentKind, AgentState, PaneId, UnixMillis};
-use monarch_proto::AgentStatus;
+use monarch_proto::{AgentStatus, TabSummary};
 
 use super::AttachState;
 use crate::AttentionItem;
@@ -51,6 +51,45 @@ impl AttachState {
             (urgency(item.status.state), wait)
         });
         out.into_iter().map(|(_, item)| item).collect()
+    }
+
+    /// For each tab, in order, the most urgent state among its panes that
+    /// needs the user: what its label in the status line is marked with.
+    #[must_use]
+    pub fn tab_attention(&self) -> Vec<Option<AgentState>> {
+        let Some(layout) = self.layout.as_ref() else {
+            return Vec::new();
+        };
+        let tab_state = |tab: &TabSummary| {
+            let states = tab.panes.iter().map(|p| self.agent(p).state);
+            states
+                .filter(|s| urgency(*s).is_some())
+                .min_by_key(|s| urgency(*s))
+        };
+        layout.tabs.iter().map(tab_state).collect()
+    }
+
+    /// How many panes are in each state that needs the user, most urgent
+    /// first, leaving out states no pane is in: the status line's badge.
+    #[must_use]
+    pub fn attention_counts(&self) -> Vec<(AgentState, usize)> {
+        let panes = self
+            .layout
+            .iter()
+            .flat_map(|l| &l.tabs)
+            .flat_map(|t| &t.panes);
+        let mut counts: Vec<(AgentState, usize)> = Vec::new();
+        for state in panes.map(|p| self.agent(p).state) {
+            if urgency(state).is_none() {
+                continue;
+            }
+            match counts.iter_mut().find(|(s, _)| *s == state) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((state, 1)),
+            }
+        }
+        counts.sort_by_key(|(s, _)| urgency(*s));
+        counts
     }
 
     /// What `pane`'s agent is doing: the latest `Agent` message, else what
@@ -204,6 +243,46 @@ mod tests {
             "no turn behind any of them to show"
         );
         assert_eq!(state.next_blocked(Some(PaneId(3))), Some(PaneId(1)));
+    }
+
+    #[test]
+    fn each_tab_is_marked_with_its_most_urgent_state() {
+        let state = state(&[
+            (1, AgentState::Done),
+            (2, AgentState::Working),
+            (3, AgentState::Done),
+            (4, AgentState::Blocked),
+        ]);
+        assert_eq!(
+            state.tab_attention(),
+            [Some(AgentState::Done), Some(AgentState::Blocked)]
+        );
+        let calm = self::state(&[(1, AgentState::Working), (3, AgentState::Finished)]);
+        assert_eq!(calm.tab_attention(), [None, None], "nothing needs the user");
+        assert!(
+            AttachState::new().tab_attention().is_empty(),
+            "no layout yet"
+        );
+    }
+
+    #[test]
+    fn counts_go_most_urgent_first_and_skip_empty_states() {
+        let state = state(&[
+            (1, AgentState::Done),
+            (2, AgentState::Blocked),
+            (3, AgentState::Done),
+            (4, AgentState::Idle),
+        ]);
+        assert_eq!(
+            state.attention_counts(),
+            [(AgentState::Blocked, 1), (AgentState::Done, 2)]
+        );
+        assert!(
+            self::state(&[(1, AgentState::Working)])
+                .attention_counts()
+                .is_empty()
+        );
+        assert!(AttachState::new().attention_counts().is_empty());
     }
 
     #[test]

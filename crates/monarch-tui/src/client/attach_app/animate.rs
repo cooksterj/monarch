@@ -1,5 +1,6 @@
-//! Animating the sidebar's agent glyphs: dressing each row with its look
-//! for this frame, and asking for frames only while one is moving.
+//! Agent glyphs in the app's colours: animating the sidebar's (dressing
+//! each row with its look for this frame, and asking for frames only
+//! while one is moving), and the status line's still ones.
 
 use std::time::Instant;
 
@@ -7,7 +8,7 @@ use monarch_core::{Rgb, Theme, ThemeConfig};
 
 use super::AttachApp;
 use crate::client::{ANIMATION_STEP, GlyphAnimator, GlyphKey};
-use crate::{SidebarGroup, SidebarRow, SubagentRow};
+use crate::{GlyphLook, SidebarGroup, SidebarRow, SubagentRow, TabLabel};
 
 /// The app's animation state: what is animating, in which colours, and
 /// when the next frame is due.
@@ -82,6 +83,35 @@ impl AttachApp {
                 row.subagents[i].look = Some(look(&key));
             }
         }
+    }
+}
+
+impl AttachApp {
+    /// The status line's tabs, each marked with the still glyph of its
+    /// most urgent state needing the user, and the shown tab's index.
+    pub(super) fn status_tabs(&self) -> (Vec<TabLabel>, usize) {
+        let theme = self.glyphs.theme.as_ref();
+        let (labels, active) = self.state.tab_labels();
+        let marks = self.state.tab_attention();
+        let tabs = labels
+            .into_iter()
+            .zip(marks)
+            .map(|(text, mark)| TabLabel {
+                text,
+                mark: mark.map(|s| GlyphAnimator::resting(s, theme)),
+            })
+            .collect();
+        (tabs, active)
+    }
+
+    /// The status line's attention badge: how many agents wait in each
+    /// state, as still glyphs.
+    pub(super) fn attention_badge(&self) -> Vec<(GlyphLook, usize)> {
+        let theme = self.glyphs.theme.as_ref();
+        let counts = self.state.attention_counts().into_iter();
+        counts
+            .map(|(s, n)| (GlyphAnimator::resting(s, theme), n))
+            .collect()
     }
 }
 

@@ -127,6 +127,7 @@ mod tests {
             session: "s",
             tabs: &[],
             active_tab: 0,
+            attention: &[],
             prefix: "ctrl+b",
             detach: Some(monarch_core::Key::Char('d')),
             pending: false,

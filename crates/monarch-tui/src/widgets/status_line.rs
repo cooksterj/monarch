@@ -6,19 +6,23 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::Widget;
 
-use super::{Chrome, MouseOwner};
+use super::{Chrome, GlyphLook, MouseOwner, TabLabel};
 
-/// Session, tab bar and the key hint, on the theme's bar colour with the
-/// shown tab and a waiting prefix in its accent. Without a theme the bar
-/// is reverse video and the shown tab the one run that is not.
+/// Session, tab bar, what needs the user, and the key hint, on the
+/// theme's bar colour with the shown tab and a waiting prefix in its
+/// accent. Tabs with an agent waiting carry its state's glyph, and a badge
+/// counts the waiting agents by state. Without a theme the bar is reverse
+/// video and the shown tab and the glyphs the runs that are not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatusLine<'a> {
     /// Session name.
     pub session: &'a str,
-    /// One label per tab (`1 vim`).
-    pub tabs: &'a [String],
+    /// One label per tab (`1 vim`), marked when it needs the user.
+    pub tabs: &'a [TabLabel],
     /// Index of the shown tab in `tabs`.
     pub active_tab: usize,
+    /// How many agents wait in each state, most urgent first (`◆2 ✓1`).
+    pub attention: &'a [(GlyphLook, usize)],
     /// The prefix as configured, e.g. `ctrl+b`.
     pub prefix: &'a str,
     /// The key bound to detach, if any, for the hint.
@@ -36,21 +40,34 @@ pub struct StatusLine<'a> {
 }
 
 impl StatusLine<'_> {
-    /// The mouse badge, then the notice or the key hint. The badge is
-    /// dropped when it would push the session name off a narrow row.
-    fn right(&self, width: u16) -> String {
-        let hint = self.hint();
-        let badge = self.mouse.badge();
+    /// Which badges fit beside the session name and the hint, which is
+    /// always kept: the attention badge first, then the mouse badge.
+    fn badges(&self, width: u16, hint: &str) -> (bool, bool) {
         let head = format!(" monarch │ {} │", self.session);
-        let wanted = [head.as_str(), badge, hint.as_str()]
-            .iter()
-            .map(|s| s.chars().count())
-            .sum::<usize>();
-        if wanted <= usize::from(width) {
-            format!("{badge}{hint}")
-        } else {
-            hint
+        let mut used = head.chars().count() + hint.chars().count();
+        let room = usize::from(width);
+        let attention = self.attention_width();
+        let show_attention = attention > 0 && used + attention <= room;
+        if show_attention {
+            used += attention;
         }
+        (
+            show_attention,
+            used + self.mouse.badge().chars().count() <= room,
+        )
+    }
+
+    /// Cells the attention badge takes: ` ◆2 ✓1 │`, or none.
+    fn attention_width(&self) -> usize {
+        if self.attention.is_empty() {
+            return 0;
+        }
+        let counts: usize = self
+            .attention
+            .iter()
+            .map(|(_, n)| 2 + n.to_string().len())
+            .sum();
+        counts + 2
     }
 
     fn hint(&self) -> String {
@@ -73,24 +90,65 @@ impl StatusLine<'_> {
     /// Session name then tabs, from the row's start up to `end`.
     fn draw_left(&self, row: Rect, end: u16, buf: &mut Buffer) {
         let base = self.chrome.bar();
-        let mut x = row.x;
-        let mut put = |text: &str, style: Style| {
-            let room = usize::from(end.saturating_sub(x));
-            x = buf.set_stringn(x, row.y, text, room, style).0;
+        let mut pen = Pen {
+            x: row.x,
+            y: row.y,
+            end,
         };
-        put(
+        pen.put(
+            buf,
             &format!(" monarch │ {} │", self.session),
             base.add_modifier(Modifier::BOLD),
         );
-        for (i, label) in self.tabs.iter().enumerate() {
-            let style = if i == self.active_tab {
-                self.chrome.accent()
-            } else {
-                base
-            };
-            put(" ", base);
-            put(&format!(" {label} "), style);
+        for (i, tab) in self.tabs.iter().enumerate() {
+            let shown = i == self.active_tab;
+            let style = if shown { self.chrome.accent() } else { base };
+            pen.put(buf, " ", base);
+            pen.put(buf, " ", style);
+            if let Some(look) = tab.mark {
+                let mark = if shown { style } else { mark_style(look, base) };
+                pen.put(buf, &look.symbol.to_string(), mark);
+                pen.put(buf, " ", style);
+            }
+            pen.put(buf, &format!("{} ", tab.text), style);
         }
+    }
+
+    /// The attention badge, from `pen`'s place.
+    fn draw_attention(&self, pen: &mut Pen, buf: &mut Buffer) {
+        let base = self.chrome.bar();
+        for (look, n) in self.attention {
+            pen.put(buf, " ", base);
+            pen.put(buf, &look.symbol.to_string(), mark_style(*look, base));
+            pen.put(buf, &n.to_string(), base);
+        }
+        pen.put(buf, " │", base);
+    }
+}
+
+/// Where the next text goes on the row, and where it must stop.
+struct Pen {
+    x: u16,
+    y: u16,
+    end: u16,
+}
+
+impl Pen {
+    fn put(&mut self, buf: &mut Buffer, text: &str, style: Style) {
+        let room = usize::from(self.end.saturating_sub(self.x));
+        self.x = buf.set_stringn(self.x, self.y, text, room, style).0;
+    }
+}
+
+/// A state glyph on the bar: in its colour, else (`NO_COLOR`) standing
+/// out of the reversed bar as plain bold text.
+fn mark_style(look: GlyphLook, base: Style) -> Style {
+    match look.color {
+        Some(c) if look.bold => base.fg(Chrome::color(c)).add_modifier(Modifier::BOLD),
+        Some(c) => base.fg(Chrome::color(c)),
+        None => base
+            .remove_modifier(Modifier::REVERSED)
+            .add_modifier(Modifier::BOLD),
     }
 }
 
@@ -102,18 +160,32 @@ impl Widget for StatusLine<'_> {
         let base = self.chrome.bar();
         let row = Rect { height: 1, ..area };
         buf.set_style(row, base);
-        let right = self.right(row.width);
-        let right_width = u16::try_from(right.chars().count())
-            .unwrap_or(u16::MAX)
-            .min(row.width);
-        let right_x = row.right() - right_width;
+        let hint = self.hint();
+        let (attention, mouse) = self.badges(row.width, &hint);
+        let badge = if mouse { self.mouse.badge() } else { "" };
+        let width = [badge, hint.as_str()]
+            .iter()
+            .map(|s| s.chars().count())
+            .sum::<usize>()
+            + if attention { self.attention_width() } else { 0 };
+        let width = u16::try_from(width).unwrap_or(u16::MAX).min(row.width);
+        let right_x = row.right() - width;
         self.draw_left(row, right_x, buf);
-        let hint = if self.pending {
+        let mut pen = Pen {
+            x: right_x,
+            y: row.y,
+            end: row.right(),
+        };
+        if attention {
+            self.draw_attention(&mut pen, buf);
+        }
+        pen.put(buf, badge, base);
+        let hint_style = if self.pending {
             self.chrome.accent()
         } else {
             base
         };
-        buf.set_stringn(right_x, row.y, right, usize::from(right_width), hint);
+        pen.put(buf, &hint, hint_style);
     }
 }
 
@@ -134,11 +206,12 @@ mod tests {
             .collect()
     }
 
-    fn line(tabs: &[String], pending: bool) -> StatusLine<'_> {
+    fn line(tabs: &[TabLabel], pending: bool) -> StatusLine<'_> {
         StatusLine {
             session: "main",
             tabs,
             active_tab: 0,
+            attention: &[],
             prefix: "ctrl+b",
             detach: Some(Key::Char('d')),
             pending,
@@ -148,8 +221,72 @@ mod tests {
         }
     }
 
-    fn tabs() -> Vec<String> {
-        vec!["1 vim".into(), "2 zsh".into()]
+    fn tabs() -> Vec<TabLabel> {
+        vec![TabLabel::new("1 vim"), TabLabel::new("2 zsh")]
+    }
+
+    fn marked() -> Vec<TabLabel> {
+        let mut tabs = tabs();
+        tabs[1].mark = Some(GlyphLook::plain('◆'));
+        tabs
+    }
+
+    #[test]
+    fn a_waiting_tab_carries_its_glyph() {
+        let tabs = marked();
+        insta::assert_snapshot!(draw(line(&tabs, false), 80), @" monarch │ main │  1 vim   ◆ 2 zsh             mouse: monarch │ ctrl+b d detach ");
+    }
+
+    #[test]
+    fn the_badge_counts_waiting_agents_before_the_mouse_badge() {
+        let tabs = marked();
+        let counts = [(GlyphLook::plain('◆'), 2), (GlyphLook::plain('✓'), 1)];
+        let waiting = StatusLine {
+            attention: &counts,
+            ..line(&tabs, false)
+        };
+        insta::assert_snapshot!(draw(waiting, 80), @" monarch │ main │  1 vim   ◆ 2 zsh     ◆2 ✓1 │ mouse: monarch │ ctrl+b d detach ");
+        insta::assert_snapshot!(draw(waiting, 50), @" monarch │ main │  1 vim  ◆2 ✓1 │ ctrl+b d detach ");
+        insta::assert_snapshot!(draw(waiting, 20), @" mo ctrl+b d detach ");
+    }
+
+    #[test]
+    fn marks_stand_out_in_colour_or_without_it() {
+        let theme = monarch_core::Theme::dark();
+        let tabs = marked();
+        let mut buf = Buffer::empty(Rect::new(0, 0, 80, 1));
+        let mut look = GlyphLook::plain('◆');
+        look.color = Some(theme.blocked_from);
+        look.bold = true;
+        let mut themed_tabs = tabs.clone();
+        themed_tabs[1].mark = Some(look);
+        let themed = StatusLine {
+            chrome: Chrome::new(Some(&theme)),
+            ..line(&themed_tabs, false)
+        };
+        themed.render(buf.area, &mut buf);
+        let glyph = &buf[(27, 0)];
+        assert_eq!(glyph.symbol(), "◆");
+        assert_eq!(glyph.fg, Chrome::color(theme.blocked_from));
+        assert_eq!(glyph.bg, Chrome::color(theme.bar), "on the bar");
+        let mut plain = Buffer::empty(Rect::new(0, 0, 80, 1));
+        line(&tabs, false).render(plain.area, &mut plain);
+        let glyph = &plain[(27, 0)];
+        assert!(
+            !glyph.modifier.contains(Modifier::REVERSED),
+            "out of the bar"
+        );
+        assert!(glyph.modifier.contains(Modifier::BOLD));
+        assert!(plain[(28, 0)].modifier.contains(Modifier::REVERSED));
+        let shown = StatusLine {
+            active_tab: 1,
+            ..line(&tabs, false)
+        };
+        shown.render(plain.area, &mut plain);
+        assert!(
+            !plain[(27, 0)].modifier.contains(Modifier::REVERSED),
+            "in the shown tab's style"
+        );
     }
 
     #[test]

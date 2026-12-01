@@ -88,42 +88,61 @@ impl GlyphAnimator {
         let Some(&(state, since)) = self.seen.get(key) else {
             return GlyphLook::plain(AgentState::Unknown.glyph());
         };
-        let run = now.duration_since(self.epoch);
-        let mut look = GlyphLook::plain(state.glyph());
-        let (color, bold) = match (state, theme) {
-            (AgentState::Working, theme) => {
-                let wave = if animate { wave(run, PULSE) } else { 1.0 };
-                if animate && theme.is_none() {
-                    look.symbol = DOTS[phase(run, PULSE, DOTS.len())];
-                }
-                (
-                    theme.map(|t| t.working.lerp(dim(t.working), 1.0 - wave)),
-                    false,
-                )
-            }
-            (AgentState::Blocked, theme) => {
-                let wave = if animate { wave(run, FADE) } else { 0.0 };
-                (theme.map(|t| t.blocked_from.lerp(t.blocked_to, wave)), true)
-            }
-            (AgentState::Done, theme) => {
-                let t = if animate {
-                    fraction(now.duration_since(since), SETTLE)
-                } else {
-                    1.0
-                };
-                (
-                    theme.map(|th| th.done_from.lerp(th.done_to, t)),
-                    t >= 1.0 || theme.is_none(),
-                )
-            }
-            (AgentState::Finished, theme) => (theme.map(|t| t.done_from), false),
-            (AgentState::Error, theme) => (theme.map(|t| t.error), true),
-            _ => (None, false),
-        };
-        look.color = color;
-        look.bold = bold;
-        look
+        let clock = (now.duration_since(self.epoch), now.duration_since(since));
+        styled(state, theme, animate.then_some(clock))
     }
+
+    /// How `state`'s glyph looks when still: what the status line marks
+    /// tabs with, which never animate.
+    #[must_use]
+    pub fn resting(state: AgentState, theme: Option<&Theme>) -> GlyphLook {
+        styled(state, theme, None)
+    }
+}
+
+/// `state`'s glyph in `theme`'s colours; animated when given the time
+/// since the shared pulse began and since the state began, else at rest.
+fn styled(
+    state: AgentState,
+    theme: Option<&Theme>,
+    clock: Option<(Duration, Duration)>,
+) -> GlyphLook {
+    let animate = clock.is_some();
+    let (run, since) = clock.unwrap_or_default();
+    let mut look = GlyphLook::plain(state.glyph());
+    let (color, bold) = match (state, theme) {
+        (AgentState::Working, theme) => {
+            let wave = if animate { wave(run, PULSE) } else { 1.0 };
+            if animate && theme.is_none() {
+                look.symbol = DOTS[phase(run, PULSE, DOTS.len())];
+            }
+            (
+                theme.map(|t| t.working.lerp(dim(t.working), 1.0 - wave)),
+                false,
+            )
+        }
+        (AgentState::Blocked, theme) => {
+            let wave = if animate { wave(run, FADE) } else { 0.0 };
+            (theme.map(|t| t.blocked_from.lerp(t.blocked_to, wave)), true)
+        }
+        (AgentState::Done, theme) => {
+            let t = if animate {
+                fraction(since, SETTLE)
+            } else {
+                1.0
+            };
+            (
+                theme.map(|th| th.done_from.lerp(th.done_to, t)),
+                t >= 1.0 || theme.is_none(),
+            )
+        }
+        (AgentState::Finished, theme) => (theme.map(|t| t.done_from), false),
+        (AgentState::Error, theme) => (theme.map(|t| t.error), true),
+        _ => (None, false),
+    };
+    look.color = color;
+    look.bold = bold;
+    look
 }
 
 /// Half brightness of `c`, the pulse's low point.
@@ -309,6 +328,20 @@ mod tests {
         assert!(!animator.moving(start), "nothing to animate");
         let plain = animator.look(&PaneId(1).into(), start, None, true);
         assert_eq!(plain, GlyphLook::plain('✓'), "no reverse video");
+    }
+
+    #[test]
+    fn resting_looks_match_a_settled_still_glyph() {
+        let theme = Theme::dark();
+        let (animator, start) = animator(AgentState::Done);
+        let settled = animator.look(&PaneId(1).into(), start, Some(&theme), false);
+        let resting = GlyphAnimator::resting(AgentState::Done, Some(&theme));
+        assert_eq!(resting, settled);
+        assert_eq!(resting.color, Some(theme.done_to), "fully settled");
+        let blocked = GlyphAnimator::resting(AgentState::Blocked, Some(&theme));
+        assert_eq!((blocked.symbol, blocked.bold), ('◆', true));
+        let error = GlyphAnimator::resting(AgentState::Error, None);
+        assert_eq!((error.symbol, error.color), ('✗', None), "NO_COLOR");
     }
 
     #[test]

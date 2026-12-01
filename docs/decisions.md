@@ -16,6 +16,10 @@ already says. Dates are when the decision was made.
   over SSH, and agents keep running when the client goes.
 - **No notifications** (2026-10-25, user's decision: "a user can always just look at Monarch"). The
   sidebar and inbox are the attention surface; no toasts, host OSC forwarding or bells.
+- **The status line marks waiting tabs and counts waiting agents** (2026-11-30), so attention shows
+  with the sidebar hidden or another tab shown, without taking a row from the panes. Its glyphs
+  are still, not animated like the sidebar's: they need no extra frames. On a narrow row the
+  key hint stays, then the count; the mouse badge goes first.
 - **macOS and Linux only for v1** (2026-10-23). Unix sockets and PTYs; Windows later behind the same
   traits.
 - **Named layouts parked** (2026-11-08, user's decision).
