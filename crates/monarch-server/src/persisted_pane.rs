@@ -123,8 +123,8 @@ mod tests {
     #[test]
     fn an_agents_first_prompt_is_never_sent_again_on_restore() {
         let config = AgentConfig::for_agent(&AgentId::new("claude"));
-        let spec =
-            PaneSpec::agent(AgentId::new("claude"), &config).with_prompt("why does it panic?");
+        let spec = PaneSpec::agent(AgentId::new("claude"), &config)
+            .with_prompt("why does it panic?", &config);
         assert_eq!(
             spec.argv.last().map(String::as_str),
             Some("why does it panic?"),

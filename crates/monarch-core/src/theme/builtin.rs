@@ -20,6 +20,14 @@ const WING_SPOT: Rgb = c(0xf5f0e6);
 /// Codex's icon takes each theme's text colour, as OpenAI's mark is
 /// drawn in black or white.
 const CLAUDE: Rgb = c(0xd97757);
+/// The other agents' icons take a mid-toned hue each, far from Claude's
+/// terracotta and from one another, that reads on dark and light alike:
+/// Gemini's blue, then teal, violet, pink and lime.
+const GEMINI: Rgb = c(0x4285f4);
+const OPENCODE: Rgb = c(0x1fa59b);
+const CURSOR: Rgb = c(0x9a6cf0);
+const COPILOT: Rgb = c(0xd2559b);
+const AMP: Rgb = c(0x8aab1e);
 
 /// Monarch's own theme for dark hosts: monarch-butterfly orange accents.
 pub(super) const MONARCH_DARK: Theme = Theme {
@@ -39,6 +47,11 @@ pub(super) const MONARCH_DARK: Theme = Theme {
     hunk: c(0x6fb3d2),
     claude: CLAUDE,
     codex: c(0xd0d3e0),
+    gemini: GEMINI,
+    opencode: OPENCODE,
+    cursor: CURSOR,
+    copilot: COPILOT,
+    amp: AMP,
     wing: WING,
     wing_edge: WING_EDGE,
     wing_spot: WING_SPOT,
@@ -69,6 +82,11 @@ pub(super) const MONARCH_LIGHT: Theme = Theme {
     hunk: c(0x0550ae),
     claude: CLAUDE,
     codex: c(0x2b2b2b),
+    gemini: GEMINI,
+    opencode: OPENCODE,
+    cursor: CURSOR,
+    copilot: COPILOT,
+    amp: AMP,
     wing: WING,
     wing_edge: WING_EDGE,
     wing_spot: WING_SPOT,
@@ -120,6 +138,11 @@ const fn from(p: &Palette) -> Theme {
         hunk: c(p.cyan),
         claude: CLAUDE,
         codex: c(p.text),
+        gemini: GEMINI,
+        opencode: OPENCODE,
+        cursor: CURSOR,
+        copilot: COPILOT,
+        amp: AMP,
         wing: WING,
         wing_edge: WING_EDGE,
         wing_spot: WING_SPOT,

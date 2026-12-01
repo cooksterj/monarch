@@ -1,0 +1,11 @@
+id = "opencode"
+name = "OpenCode"
+icon = "⊡"
+
+# A positional argument is OpenCode's project path, so the prompt goes in
+# `--prompt`. `--continue` reopens the directory's last session.
+[launch]
+command = "opencode"
+resume_args = ["--continue"]
+prompt_args = ["--prompt", "{prompt}"]
+quick_answers = { y = "\r", n = "\u001b" }

@@ -1,6 +1,6 @@
 # Monarch user guide
 
-Monarch runs your shells and coding agents (Claude Code, Codex) in panes inside the terminal you
+Monarch runs your shells and coding agents (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Amp) in panes inside the terminal you
 already use, keeps them running when you detach, and shows at a glance which agents are working,
 which are waiting on you, and which have finished.
 
@@ -109,8 +109,10 @@ or an answer, runs on once you reply, and stops when the turn ends, staying ther
 agent rests. How long a prompt has been waiting on you is the inbox's job (below). A turn that
 ends in the pane you are looking at is Finished at once rather than Done.
 
-After the state, an agent's icon says which agent it is: `✻` Claude Code (terracotta, the
-`claude` token) and `⌬` Codex (the `codex` token, your theme's text colour). The tab bar shows the
+After the state, an agent's icon says which agent it is, each in its own colour (the theme token
+named after it): `✻` Claude Code (terracotta), `⌬` Codex (your theme's text colour), `✦` Gemini CLI
+(blue), `⊡` OpenCode (teal), `⬡` Cursor (violet), `⧉` GitHub Copilot (pink) and `⋀` Amp (lime).
+The tab bar shows the
 icon of each tab's focused pane, so `1 ✻ api` is a Claude tab even after you rename it.
 
 **Sub-agents.** When Claude Code starts a sub-agent (the Agent tool) or an in-process teammate,
@@ -128,7 +130,7 @@ States come from, in order of trust: the agent's own **hooks** (installed by `mo
 terminal **notifications** the agent sends, and its **screen**, read with detection rules for
 about twenty agents. `monarch agent explain` shows each pane's state and where it came from.
 
-**Start an agent** with `prefix A`: choose Claude Code or Codex (each row shows the command
+**Start an agent** with `prefix A`: choose one of the agents above (each row shows the command
 `agents.<id>.command` runs) and it opens in a new tab in the focused pane's directory, as
 `prefix c` opens a shell. For a new worktree use `prefix N` (below); for a new session,
 `monarch attach -s work --agent claude`.
@@ -138,8 +140,9 @@ last thing it said, and at the right its state and how long it has waited (`bloc
 for a finished turn how long it worked (`done in 45s`). Blocked agents come first, then errors,
 then done; within each, the one that has been so longest is at the top. Move with `j`/`k` or the arrows; `Enter` jumps to that pane. Any other letter
 or digit answers that agent without leaving the inbox. `y` and `n` are translated for the agent
-on that row: Claude Code's permission prompt gets `1` and Esc, Codex gets `y` and `n`, as
-`[agents.<id>].quick_answers` says. Every other key is typed as it is, so `2` still picks a
+on that row: Claude Code, Gemini CLI and GitHub Copilot get `1` and Esc, Codex and Cursor `y` and
+`n`, OpenCode Enter and Esc, as `[agents.<id>].quick_answers` says (Amp has none yet: its keys go
+as typed). Every other key is typed as it is, so `2` still picks a
 prompt's second option. The status line says what was sent.
 
 **`prefix Tab`** jumps straight to the next blocked agent.
@@ -158,17 +161,18 @@ drop one before it is typed in. An agent that has exited is refused. With nothin
 selected, `prefix e` sends just your words. `a` does the same from copy mode (on its selection)
 and from the review (on the hunk shown).
 
-Below the running agents the list offers `+ new Claude Code`, `+ new Codex` and `+ new Claude Code
-and Codex`: they start beside the pane you asked from, in its directory, each given your words and
-the quote as its first message. With no agent running these are the only rows, so `Enter` starts
+Below the running agents the list offers `+ new Claude Code`, `+ new Codex` and so on for each
+agent, then `+ new each agent`: they start beside the pane you asked from, in its directory, each
+given your words and the quote as its first message. Amp isn't offered: it can't be given a first
+prompt on its command line. With no agent running these are the only rows, so `Enter` starts
 Claude Code with the prompt. A restored agent resumes its conversation, so the first prompt is
 never sent again.
 
 `Ctrl-t` in the composer switches those rows to start each agent in a **new worktree** instead
 (and back): Enter then opens the new-worktree form with a branch named from your words
 (`ask/why-is-it-slow`), ready to edit. Enter there makes the worktree and starts the agent in a
-new tab, asked your prompt. `+ new Claude Code and Codex` makes one worktree each, their branches
-ending `-claude` and `-codex`, so the two never touch each other's files. Beside the pane stays the
+new tab, asked your prompt. `+ new each agent` makes one worktree each, their branches ending
+`-claude`, `-codex` and so on, so they never touch each other's files. Beside the pane stays the
 default each time the composer opens.
 
 **Why does it say Working?** `prefix i` opens the agent info for the focused pane: its state,
@@ -186,7 +190,7 @@ the same from a shell.
 Monarch groups panes by the repository and worktree of their working directory; there is
 nothing to set up.
 
-**A new worktree**, `prefix N`: type a branch name, choose shell, Claude Code or Codex with `Tab`
+**A new worktree**, `prefix N`: type a branch name, choose shell or an agent with `Tab`
 or `←` `→`, and press `Enter`. Monarch checks the branch out in a new worktree and opens a tab
 there. A branch only on a remote (say `origin/feat-x`, pushed by someone else) is checked out
 tracking it, as `git switch feat-x` would; Monarch doesn't fetch, so run `git fetch` first for a
@@ -311,7 +315,8 @@ Monarch saves each session's layout as it changes. If the server dies (a crash, 
 `kill -9`), the next `monarch` brings back the tabs, splits and each pane's working directory,
 and resumes the conversations of agents it started (`--agent`, `monarch new --agent`, `prefix N`):
 Claude Code with `claude --resume`, Codex with `codex resume` (its own picker if Codex's hooks
-never reported a session id). An agent you started by hand comes back as a shell in the same
+never reported a session id), Gemini CLI with `--resume latest`, OpenCode, Cursor and GitHub
+Copilot with `--continue` (each the latest session in that directory). Amp starts a new thread. An agent you started by hand comes back as a shell in the same
 directory. Running programs and their screens can't survive the server, as with tmux.
 `monarch kill` is the way to end a session without it coming back.
 
@@ -386,10 +391,11 @@ take effect for the next session you start; a running server keeps the values it
 | `session.default_name` | `"main"` | the session `monarch` attaches to |
 | `session.resume_agents` | `true` | restore relaunches agents; off, their panes come back as shells in the same directory |
 | `projects.worktree_root` | beside the repo | where new worktrees go |
-| `agents.<id>.command` | `claude` / `codex` | the program `--agent`, `monarch new --agent`, `prefix A` and `prefix N` run; a wrapper script works and is recognised by name |
+| `agents.<id>.command` | `claude`, `codex`, `gemini`, `opencode`, `cursor-agent`, `copilot`, `amp` | the program `--agent`, `monarch new --agent`, `prefix A` and `prefix N` run; a wrapper script works and is recognised by name |
 | `agents.<id>.args` | `["--session-id", "{session_id}"]` / `[]` | its arguments for a new session; `{session_id}` makes Monarch choose a UUID so the pane can be resumed |
 | `agents.<id>.resume_args` | `["--resume", "{session_id}"]` / `["resume", "{session_id}"]` | arguments to resume after a restart; an argument naming `{session_id}` is left out when no id is known (Codex before its hooks report one); empty means start a new session instead |
 | `agents.<id>.quick_answers` | `y`/`n` per agent | what an inbox key sends to that agent's pane, e.g. `y = "1"` |
+| `agents.<id>.prompt_args` | `["{prompt}"]`; `["-i", "{prompt}"]` for Gemini and Copilot, `["--prompt", "{prompt}"]` for OpenCode, `[]` for Amp | how a new agent from ask is handed its first prompt; empty means it can't be, and ask doesn't offer it |
 
 To add a default flag to every agent Monarch starts, keep the placeholder:
 
@@ -398,7 +404,7 @@ To add a default flag to every agent Monarch starts, keep the placeholder:
 args = ["--model", "opus", "--session-id", "{session_id}"]
 ```
 
-Only `claude` and `codex` can be configured; any other `[agents.<id>]` table is reported and
+Only the agents above can be configured; any other `[agents.<id>]` table is reported and
 ignored, as is an empty `command` (the built-in one is used).
 
 ### Themes
@@ -421,7 +427,7 @@ accent = "#ff8800"
 ```
 
 Tokens: `bar`, `bar_text`, `popup` (pop-ups' background), `accent`, `accent_text`, `working`, `blocked_from`, `blocked_to`,
-`done_from`, `done_to`, `error`, `added`, `removed`, `hunk`, `claude`, `codex`, `wing`,
+`done_from`, `done_to`, `error`, `added`, `removed`, `hunk`, `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `amp`, `wing`,
 `wing_edge`, `wing_spot`, and for highlighted code `syntax_keyword`, `syntax_string`,
 `syntax_comment`, `syntax_function`, `syntax_type`, `syntax_constant`, `syntax_property`.
 With `NO_COLOR` set, Monarch draws with reverse video and bold instead.

@@ -1,0 +1,11 @@
+id = "cursor"
+name = "Cursor"
+icon = "⬡"
+
+# `cursor-agent <prompt>` starts interactively with the prompt sent;
+# `--continue` (`--resume=-1`) reopens the previous chat. Its approval
+# prompt reads "Run (once) (y)" and "Skip (esc or n)".
+[launch]
+command = "cursor-agent"
+resume_args = ["--continue"]
+quick_answers = { y = "y", n = "n" }
