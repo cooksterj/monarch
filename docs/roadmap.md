@@ -49,6 +49,11 @@ publishing stays off (`git_only`) until the user decides otherwise.
    subagent…", Antigravity's "· N tasks").
 4. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
    full-screen pane.
+5. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
+   with the base branch, toggled with the uncommitted one (landing, overlap and best-of-N build on
+   it); word diff inside paired changed lines; refresh when an agent's turn ends, plus a "this
+   turn" view; staged/unstaged split with stage, unstage and revert per hunk; then horizontal
+   scroll, ignore-whitespace and expanding context.
 
 Then the differentiators, in order (why: [decisions](decisions.md#product)):
 
