@@ -1,0 +1,12 @@
+id = "copilot"
+name = "GitHub Copilot"
+icon = "⧉"
+
+# `copilot -i <prompt>` starts interactively and runs the prompt;
+# `--continue` reopens the most recent session. Approvals are a numbered
+# list, first "Yes"; esc declines.
+[launch]
+command = "copilot"
+resume_args = ["--continue"]
+prompt_args = ["-i", "{prompt}"]
+quick_answers = { y = "1", n = "\u001b" }

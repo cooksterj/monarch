@@ -32,14 +32,14 @@ impl ServerContext {
     /// What runs in a new worktree at `path`: `request`'s agent, given its
     /// prompt if it has one, or a shell.
     fn worktree_spec(&self, request: &NewWorktree, path: PathBuf) -> PaneSpec {
-        let agent = request
-            .agent
-            .as_ref()
-            .map(|kind| PaneSpec::agent(kind.clone(), &self.launch.agent(kind)));
-        let agent = match (agent, &request.prompt) {
-            (Some(spec), Some(prompt)) => Some(spec.with_prompt(prompt)),
-            (agent, _) => agent,
-        };
+        let agent = request.agent.as_ref().map(|kind| {
+            let config = self.launch.agent(kind);
+            let spec = PaneSpec::agent(kind.clone(), &config);
+            match &request.prompt {
+                Some(prompt) => spec.with_prompt(prompt, &config),
+                None => spec,
+            }
+        });
         PaneSpec {
             cwd: Some(path),
             ..agent.unwrap_or_default()

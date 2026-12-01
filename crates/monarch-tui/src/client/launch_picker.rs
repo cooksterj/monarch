@@ -108,6 +108,11 @@ mod tests {
             [
                 ("✻ Claude Code".to_owned(), "claude".to_owned()),
                 ("⌬ Codex".to_owned(), "codex".to_owned()),
+                ("✦ Gemini CLI".to_owned(), "gemini".to_owned()),
+                ("⊡ OpenCode".to_owned(), "opencode".to_owned()),
+                ("⬡ Cursor".to_owned(), "cursor-agent".to_owned()),
+                ("⧉ GitHub Copilot".to_owned(), "copilot".to_owned()),
+                ("⋀ Amp".to_owned(), "amp".to_owned()),
             ]
         );
     }
@@ -121,7 +126,7 @@ mod tests {
         agents.get_mut("codex").expect("codex").command = "  ".into();
         let p = LaunchPicker::new(&agents);
         let details: Vec<_> = rows(&p).into_iter().map(|(_, d)| d).collect();
-        assert_eq!(details, ["/opt/my-claude --model opus", "codex"]);
+        assert_eq!(details[..2], ["/opt/my-claude --model opus", "codex"]);
     }
 
     #[test]

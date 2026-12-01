@@ -8,9 +8,11 @@ use crate::{AgentId, AgentRegistry};
 
 /// The placeholder in `args` and `resume_args` that becomes the session id.
 pub const SESSION_ID: &str = "{session_id}";
+/// The placeholder in `prompt_args` that becomes the first prompt.
+pub const PROMPT: &str = "{prompt}";
 
 /// Launch configuration for one agent kind.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AgentConfig {
     /// Executable to run.
@@ -26,6 +28,22 @@ pub struct AgentConfig {
     pub resume_args: Vec<String>,
     /// Inbox quick answers: key → bytes sent to the pane (e.g. `"y" = "1"`).
     pub quick_answers: BTreeMap<String, String>,
+    /// Arguments that hand a fresh session its first prompt, after the
+    /// launch arguments; `{prompt}` expands to it. The default passes it
+    /// as the last argument; empty means the agent can't be given one.
+    pub prompt_args: Vec<String>,
+}
+
+impl Default for AgentConfig {
+    fn default() -> Self {
+        Self {
+            command: String::new(),
+            args: Vec::new(),
+            resume_args: Vec::new(),
+            quick_answers: BTreeMap::new(),
+            prompt_args: vec![PROMPT.to_owned()],
+        }
+    }
 }
 
 impl AgentConfig {
@@ -72,6 +90,25 @@ impl AgentConfig {
     #[must_use]
     pub fn launch_argv(&self, session_id: Option<&str>) -> Vec<String> {
         self.argv(&self.args, session_id)
+    }
+
+    /// Whether a fresh session can be handed its first prompt.
+    #[must_use]
+    pub fn takes_prompt(&self) -> bool {
+        self.prompt_args.iter().any(|a| a.contains(PROMPT))
+    }
+
+    /// The arguments that hand a fresh session `prompt` (none when the
+    /// agent can't take one).
+    #[must_use]
+    pub fn prompt_argv(&self, prompt: &str) -> Vec<String> {
+        if !self.takes_prompt() {
+            return Vec::new();
+        }
+        self.prompt_args
+            .iter()
+            .map(|a| a.replace(PROMPT, prompt))
+            .collect()
     }
 
     /// The command that resumes a session, or `None` when this agent has
@@ -134,6 +171,23 @@ mod tests {
         fn codex() -> Self {
             Self::for_agent(&AgentId::new("codex"))
         }
+    }
+
+    #[test]
+    fn prompts_go_last_unless_the_agent_says_otherwise() {
+        let claude = AgentConfig::claude();
+        assert_eq!(claude.prompt_argv("why?"), ["why?"]);
+        let flagged = AgentConfig {
+            prompt_args: strings(&["--prompt", PROMPT]),
+            ..AgentConfig::default()
+        };
+        assert_eq!(flagged.prompt_argv("why?"), ["--prompt", "why?"]);
+        let none = AgentConfig {
+            prompt_args: Vec::new(),
+            ..AgentConfig::default()
+        };
+        assert!(!none.takes_prompt());
+        assert!(none.prompt_argv("why?").is_empty(), "never a stray flag");
     }
 
     #[test]

@@ -57,21 +57,31 @@ impl WorktreeFormView<'_> {
         Position::new(x.min(inner.right().saturating_sub(1)), inner.y)
     }
 
+    /// The choices in a row, scrolled so the chosen one shows when they
+    /// don't all fit in `room`.
     fn draw_choices(&self, x: u16, y: u16, room: u16, buf: &mut Buffer) {
+        let labels: Vec<String> = worktree_choices()
+            .iter()
+            .map(|c| format!(" {} ", c.as_ref().map_or("shell", AgentId::as_str)))
+            .collect();
+        let chosen = self.form.choice().min(labels.len().saturating_sub(1));
+        let width = |l: &[String]| l.iter().map(|s| s.chars().count() + 1).sum::<usize>();
+        let first = (0..=chosen)
+            .find(|&f| width(&labels[f..=chosen]) <= usize::from(room))
+            .unwrap_or(chosen);
+        let end = x.saturating_add(room).min(buf.area.right());
         let mut x = x;
-        for (i, choice) in worktree_choices().iter().enumerate() {
-            let name = choice.as_ref().map_or("shell", AgentId::as_str);
-            let style = if i == self.form.choice() {
+        for (i, label) in labels.iter().enumerate().skip(first) {
+            let style = if i == chosen {
                 Style::new().add_modifier(Modifier::REVERSED)
             } else {
                 Style::new()
             };
-            let end = x.saturating_add(room).min(buf.area.right());
-            let label = format!(" {name} ");
-            x = buf
-                .set_stringn(x, y, &label, usize::from(end.saturating_sub(x)), style)
-                .0
-                + 1;
+            let room = usize::from(end.saturating_sub(x));
+            if label.chars().count() > room && i != chosen {
+                break;
+            }
+            x = buf.set_stringn(x, y, label, room, style).0 + 1;
         }
     }
 
@@ -209,7 +219,7 @@ mod tests {
         insta::assert_snapshot!(draw(&form, 64), @"
         ╭ new worktree ────────────────────────────────────────────╮
         │ branch  feat/x                                           │
-        │ start   shell   claude   codex                           │
+        │ start   shell   claude   codex   gemini   opencode       │
         │ /Users/someone/Projects/repos/app-worktrees/feat-x       │
         │ already exists                                           │
         ╰ tab choose · enter create · esc cancel ──────────────────╯
@@ -219,6 +229,25 @@ mod tests {
             theme: None,
         };
         assert_eq!(view.cursor(Rect::new(0, 0, 64, 6)), Position::new(18, 1));
+    }
+
+    #[test]
+    fn choices_scroll_to_keep_the_chosen_one_in_view() {
+        let mut form = WorktreeForm::new("/r");
+        let start_row = |form: &WorktreeForm| {
+            draw(form, 64)
+                .lines()
+                .find(|l| l.contains("start"))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert!(start_row(&form).contains(" shell "));
+        for _ in 1..worktree_choices().len() {
+            form.key(OverlayKey::Tab);
+        }
+        let row = start_row(&form);
+        assert!(row.contains(" amp "), "the last choice shows: {row}");
+        assert!(!row.contains(" shell "), "scrolled past the first: {row}");
     }
 
     #[test]
@@ -232,10 +261,7 @@ mod tests {
         ");
         let both = WorktreeForm::for_ask(
             "/r",
-            monarch_core::AgentRegistry::builtin()
-                .ids()
-                .cloned()
-                .collect(),
+            vec![AgentId::new("claude"), AgentId::new("codex")],
             "x".into(),
             "why slow",
         );

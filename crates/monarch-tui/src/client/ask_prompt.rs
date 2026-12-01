@@ -139,8 +139,13 @@ fn items(targets: &[AskTarget], worktree: bool) -> Vec<PickerItem> {
     };
     let start = starts().into_iter().map(|kinds| {
         let names: Vec<&str> = kinds.iter().map(|k| k.display_name()).collect();
+        let who = match names.as_slice() {
+            [one] => (*one).to_owned(),
+            [a, b] => format!("{a} and {b}"),
+            many => format!("each agent ({})", many.len()),
+        };
         PickerItem {
-            label: format!("+ new {}", names.join(" and ")),
+            label: format!("+ new {who}"),
             detail: detail.to_owned(),
             action: Action::LaunchAgent,
         }
@@ -148,9 +153,15 @@ fn items(targets: &[AskTarget], worktree: bool) -> Vec<PickerItem> {
     targets.iter().map(AskTarget::item).chain(start).collect()
 }
 
-/// What the start rows start, in order: each agent alone, then every one.
+/// What the start rows start, in order: each agent that takes a first
+/// prompt on its command line alone, then all of them together.
 fn starts() -> Vec<Vec<AgentId>> {
-    let all: Vec<AgentId> = AgentRegistry::builtin().ids().cloned().collect();
+    let all: Vec<AgentId> = AgentRegistry::builtin()
+        .defs()
+        .iter()
+        .filter(|def| def.launch.takes_prompt())
+        .map(|def| def.id.clone())
+        .collect();
     let mut starts: Vec<Vec<AgentId>> = all.iter().map(|k| vec![k.clone()]).collect();
     if all.len() > 1 {
         starts.push(all);
@@ -267,17 +278,26 @@ mod tests {
             [
                 "+ new Claude Code",
                 "+ new Codex",
-                "+ new Claude Code and Codex"
-            ]
+                "+ new Gemini CLI",
+                "+ new OpenCode",
+                "+ new Cursor",
+                "+ new GitHub Copilot",
+                "+ new each agent (6)"
+            ],
+            "Amp takes no first prompt, so it isn't offered"
         );
         typed(&mut prompt, "go");
-        for _ in 0..3 {
+        for _ in 0..7 {
             prompt.key(OverlayKey::Tab);
         }
         assert_eq!(
             prompt.key(OverlayKey::Enter),
             AskStep::Start {
-                kinds: AgentRegistry::builtin().ids().cloned().collect(),
+                kinds: AgentRegistry::builtin()
+                    .ids()
+                    .filter(|id| id.as_str() != "amp")
+                    .cloned()
+                    .collect(),
                 text: "go".into()
             }
         );

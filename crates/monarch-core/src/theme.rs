@@ -43,6 +43,16 @@ pub struct Theme {
     pub claude: Rgb,
     /// Codex's icon.
     pub codex: Rgb,
+    /// Gemini CLI's icon.
+    pub gemini: Rgb,
+    /// OpenCode's icon.
+    pub opencode: Rgb,
+    /// Cursor's icon.
+    pub cursor: Rgb,
+    /// GitHub Copilot's icon.
+    pub copilot: Rgb,
+    /// Amp's icon.
+    pub amp: Rgb,
     /// The welcome's butterflies: their wings…
     pub wing: Rgb,
     /// …the veins, borders and body…
@@ -66,7 +76,7 @@ pub struct Theme {
 }
 
 /// Every token's name, as `[theme.colors]` spells it.
-pub const THEME_TOKENS: [&str; 26] = [
+pub const THEME_TOKENS: [&str; 31] = [
     "bar",
     "bar_text",
     "popup",
@@ -83,6 +93,11 @@ pub const THEME_TOKENS: [&str; 26] = [
     "hunk",
     "claude",
     "codex",
+    "gemini",
+    "opencode",
+    "cursor",
+    "copilot",
+    "amp",
     "wing",
     "wing_edge",
     "wing_spot",
@@ -138,6 +153,11 @@ impl Theme {
         match agent.as_str() {
             "claude" => Some(self.claude),
             "codex" => Some(self.codex),
+            "gemini" => Some(self.gemini),
+            "opencode" => Some(self.opencode),
+            "cursor" => Some(self.cursor),
+            "copilot" => Some(self.copilot),
+            "amp" => Some(self.amp),
             _ => None,
         }
     }
@@ -177,6 +197,11 @@ impl Theme {
             "hunk" => &mut self.hunk,
             "claude" => &mut self.claude,
             "codex" => &mut self.codex,
+            "gemini" => &mut self.gemini,
+            "opencode" => &mut self.opencode,
+            "cursor" => &mut self.cursor,
+            "copilot" => &mut self.copilot,
+            "amp" => &mut self.amp,
             "wing" => &mut self.wing,
             "wing_edge" => &mut self.wing_edge,
             "wing_spot" => &mut self.wing_spot,
@@ -245,7 +270,16 @@ mod tests {
         assert_eq!(theme.agent(&AgentId::new("claude")), Some(theme.claude));
         assert_eq!(theme.agent(&AgentId::new("codex")), Some(theme.codex));
         assert_eq!(theme.agent(&AgentId::new("aider")), None, "the text's own");
-        assert_ne!(theme.claude, theme.codex);
+        for name in Theme::names() {
+            let t = Theme::named(name).expect(name);
+            let colours: Vec<Rgb> = crate::AgentRegistry::builtin()
+                .ids()
+                .map(|id| t.agent(id).expect("every bundled agent has a colour"))
+                .collect();
+            for (i, a) in colours.iter().enumerate() {
+                assert!(!colours[i + 1..].contains(a), "{name}: agents tell apart");
+            }
+        }
         for name in Theme::names() {
             let t = Theme::named(name).expect(name);
             let dark = name.ends_with("dark") || name.ends_with("mocha") || name.ends_with("night");

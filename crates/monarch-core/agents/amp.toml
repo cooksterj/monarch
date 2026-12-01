@@ -1,0 +1,11 @@
+id = "amp"
+name = "Amp"
+icon = "⋀"
+
+# Amp's interactive mode takes no prompt on its command line (`-x` runs
+# one and exits) and resumes only a named thread (`amp threads continue
+# T-…`), so it starts afresh and isn't offered by ask. Its approval keys
+# aren't documented, so the inbox doesn't answer for it.
+[launch]
+command = "amp"
+prompt_args = []

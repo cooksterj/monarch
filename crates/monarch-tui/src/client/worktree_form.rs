@@ -255,13 +255,13 @@ mod tests {
         assert_eq!(form.choice(), 1);
         form.key(OverlayKey::Left);
         form.key(OverlayKey::Left);
-        assert_eq!(form.choice(), 2, "wraps");
+        assert_eq!(form.choice(), crate::worktree_choices().len() - 1, "wraps");
         assert_eq!(form.key(OverlayKey::Enter), WorktreeStep::Submit);
         assert!(form.busy());
         let request = form.request(Some("/wt".into()));
         assert_eq!(
             (request.dir.as_str(), request.name.as_str(), request.agent),
-            ("/src/app", "feat/xy", Some(AgentId::new("codex")))
+            ("/src/app", "feat/xy", Some(AgentId::new("amp")))
         );
         assert_eq!(request.root.as_deref(), Some("/wt"));
     }
@@ -310,7 +310,7 @@ mod tests {
     fn several_agents_get_a_worktree_each_and_a_retry_makes_only_the_rest() {
         let mut form = WorktreeForm::for_ask(
             "/r",
-            AgentRegistry::builtin().ids().cloned().collect(),
+            vec![AgentId::new("claude"), AgentId::new("codex")],
             "go".into(),
             "go",
         );

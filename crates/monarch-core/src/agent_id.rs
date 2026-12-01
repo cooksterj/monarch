@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn unknown_agents_are_rejected_with_the_choices() {
         let err = "nope".parse::<AgentId>().expect_err("unknown");
-        assert!(err.to_string().contains("claude, codex"), "{err}");
+        assert!(err.to_string().contains("claude, codex, gemini"), "{err}");
     }
 
     #[test]

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AgentId;
 
-pub use agents::{AgentConfig, SESSION_ID};
+pub use agents::{AgentConfig, PROMPT, SESSION_ID};
 pub use keys::KeysConfig;
 pub use loader::{ConfigLoader, LoadedConfig};
 pub use mouse_mode::MouseMode;

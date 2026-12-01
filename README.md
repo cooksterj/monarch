@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A terminal multiplexer for AI coding agents that shows you which one needs you.</strong><br>
-  Run Claude Code, Codex and your shells side by side, grouped by repository and worktree.<br>
+  Run Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Amp and your shells side by side, grouped by repository and worktree.<br>
   Keys, mouse, paste and colours reach your programs exactly as they would in a bare terminal.
 </p>
 
@@ -80,7 +80,7 @@ When an agent in another tab needs a decision, such as permission to run a comma
 
 ### Ask an agent about what you're reading
 
-Select text with the mouse (code in vim, a stack trace, a log) and press `prefix e`. Type a prompt and pick an agent: your words and the selection, quoted with its `path:lines` where Monarch knows them, go to that agent as one message. `a` does the same from copy mode, the file viewer and the diff review. With nothing selected, only your words are sent. The list also offers new Claude Code or Codex agents, started beside your pane and given the prompt as their first message; press `Ctrl-t` to start them instead each in a new worktree, on a branch named from your prompt.
+Select text with the mouse (code in vim, a stack trace, a log) and press `prefix e`. Type a prompt and pick an agent: your words and the selection, quoted with its `path:lines` where Monarch knows them, go to that agent as one message. `a` does the same from copy mode, the file viewer and the diff review. With nothing selected, only your words are sent. The list also offers new agents (Claude Code, Codex, Gemini CLI and others), started beside your pane and given the prompt as their first message; press `Ctrl-t` to start them instead each in a new worktree, on a branch named from your prompt.
 
 <p align="center">
   <img src="docs/assets/ask.png" width="560" alt="The ask composer, titled ask an agent, with the prompt also retry on 503 responses typed in. Below it the agents it can go to with their states: docs idle, a11y, tests, pay and header working, and retry blocked and highlighted. Then rows to start a new Claude Code, a new Codex, or both beside the pane, asked this. A hint line reads: enter send, tab agent, esc cancel.">
@@ -296,7 +296,7 @@ Every command starts with the prefix, `Ctrl-b`. Press it and pause to see all av
 | `prefix Tab` | jump to the next agent waiting on a decision |
 | `prefix i` | agent info: the signal, the rule that fired and the last few states |
 | `prefix g`, then `b` `w` `i` `d` | go to a pane; narrow to blocked, working, idle or done agents |
-| `prefix A` | launch Claude Code or Codex in a new tab, here |
+| `prefix A` | launch an agent (Claude Code, Codex, Gemini CLI, …) in a new tab, here |
 | `prefix e` | ask an agent about the selected text: your prompt plus the selection, quoted |
 | `prefix N` | new worktree: branch name, then shell, Claude Code or Codex |
 | `prefix s` | projects: every worktree |

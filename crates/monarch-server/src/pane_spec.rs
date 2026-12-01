@@ -84,12 +84,12 @@ impl PaneSpec {
         }
     }
 
-    /// The same pane with `prompt` as the agent's first message: the
-    /// last argument, which Claude Code and Codex both take as one. Only
-    /// the first launch has it; a restored agent resumes instead.
+    /// The same pane with `prompt` as the agent's first message, handed
+    /// over as `config` says (`--prompt <text>`, or the last argument).
+    /// Only the first launch has it; a restored agent resumes instead.
     #[must_use]
-    pub fn with_prompt(mut self, prompt: &str) -> Self {
-        self.argv.push(prompt.to_owned());
+    pub fn with_prompt(mut self, prompt: &str, config: &AgentConfig) -> Self {
+        self.argv.extend(config.prompt_argv(prompt));
         self
     }
 

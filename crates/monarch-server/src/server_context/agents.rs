@@ -25,7 +25,9 @@ impl ServerContext {
             } else {
                 SplitAxis::Rows
             };
-            let spec = self.agent_spec(kind).with_prompt(prompt);
+            let spec = self
+                .agent_spec(kind)
+                .with_prompt(prompt, &self.launch.agent(kind));
             started.push(self.spawn(&spec, None, Placement::Split(axis))?);
         }
         Ok(started)

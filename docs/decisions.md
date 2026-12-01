@@ -94,6 +94,14 @@ already says. Dates are when the decision was made.
   every agent; data lets one ship as a file and lets users add their own. The definitions sit
   beside, not inside, the vendored manifests, which stay unmodified; one names its manifest by id.
   The server owns the registry (it launches, resumes and detects) and will send clients the list.
+- **Each agent says how it takes a first prompt; Amp starts fresh** (2026-12-01). Ask appended the
+  prompt as the last argument, which OpenCode reads as a project path and Gemini CLI documents
+  `-i` for, so `prompt_args` (`{prompt}`) says how; empty means none, and ask doesn't offer that
+  agent rather than typing into its pane after launch (racy). Agents that choose their own session
+  ids and have no hooks yet resume their directory's latest session (`--continue`, `--resume
+  latest`), close enough with a pane per worktree; Amp documents neither a launch prompt nor a
+  latest-thread resume, so it starts a new thread. Icon colours stay theme tokens (one per bundled
+  agent, overridable) and are fixed mid-tone hues that read on dark and light themes alike.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`

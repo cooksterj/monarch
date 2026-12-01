@@ -6,9 +6,14 @@ use std::sync::OnceLock;
 use crate::{AgentDef, AgentId, CoreError};
 
 /// The bundled definitions, in the order help text lists them.
-const BUNDLED: [(&str, &str); 2] = [
+const BUNDLED: [(&str, &str); 7] = [
     ("claude", include_str!("../agents/claude.toml")),
     ("codex", include_str!("../agents/codex.toml")),
+    ("gemini", include_str!("../agents/gemini.toml")),
+    ("opencode", include_str!("../agents/opencode.toml")),
+    ("cursor", include_str!("../agents/cursor.toml")),
+    ("copilot", include_str!("../agents/copilot.toml")),
+    ("amp", include_str!("../agents/amp.toml")),
 ];
 
 /// The agents Monarch can launch, resume and show. Pure data.
@@ -127,7 +132,10 @@ mod tests {
     #[test]
     fn agents_are_found_by_name_and_program() {
         let registry = AgentRegistry::builtin();
-        assert_eq!(registry.choices(), "claude, codex");
+        assert_eq!(
+            registry.choices(),
+            "claude, codex, gemini, opencode, cursor, copilot, amp"
+        );
         assert_eq!(registry.find("CODEX").expect("known").name, "Codex");
         assert_eq!(registry.programs()["claude"], AgentId::new("claude"));
         assert_eq!(registry.program(&AgentId::new("codex")), "codex");
@@ -154,5 +162,25 @@ mod tests {
             ["codex", "resume"]
         );
         assert_eq!(codex.quick_answer('y'), Some("y"));
+    }
+
+    #[test]
+    fn each_agent_is_handed_its_prompt_its_own_way() {
+        let registry = AgentRegistry::builtin();
+        let prompt = |id: &str| registry.find(id).expect("known").launch.prompt_argv("hi");
+        assert_eq!(prompt("claude"), ["hi"]);
+        assert_eq!(prompt("gemini"), ["-i", "hi"]);
+        assert_eq!(
+            prompt("opencode"),
+            ["--prompt", "hi"],
+            "not its project path"
+        );
+        assert_eq!(prompt("copilot"), ["-i", "hi"]);
+        assert_eq!(prompt("cursor"), ["hi"]);
+        assert!(prompt("amp").is_empty(), "amp takes none");
+        let cursor = registry
+            .for_program("cursor-agent")
+            .expect("cursor's binary");
+        assert_eq!(cursor.id, AgentId::new("cursor"));
     }
 }

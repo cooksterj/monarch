@@ -1,0 +1,13 @@
+id = "gemini"
+name = "Gemini CLI"
+icon = "✦"
+
+# `gemini -i <prompt>` runs the prompt and stays interactive (a bare
+# positional prompt is interactive in a TTY too, but `-i` says so).
+# Gemini picks its own session ids; `--resume latest` reopens the most
+# recent session of the directory it starts in.
+[launch]
+command = "gemini"
+resume_args = ["--resume", "latest"]
+prompt_args = ["-i", "{prompt}"]
+quick_answers = { y = "1", n = "\u001b" }
