@@ -1,0 +1,11 @@
+# OpenAI Codex CLI. Codex chooses its own session id (its hooks report
+# it); without one, `codex resume` opens its picker of the directory's
+# sessions.
+id = "codex"
+name = "Codex"
+icon = "⌬"
+
+[launch]
+command = "codex"
+resume_args = ["resume", "{session_id}"]
+quick_answers = { y = "y", n = "n" }

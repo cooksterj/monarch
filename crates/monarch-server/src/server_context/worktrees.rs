@@ -34,7 +34,8 @@ impl ServerContext {
     fn worktree_spec(&self, request: &NewWorktree, path: PathBuf) -> PaneSpec {
         let agent = request
             .agent
-            .map(|kind| PaneSpec::agent(kind, &self.launch.agent(kind)));
+            .as_ref()
+            .map(|kind| PaneSpec::agent(kind.clone(), &self.launch.agent(kind)));
         let agent = match (agent, &request.prompt) {
             (Some(spec), Some(prompt)) => Some(spec.with_prompt(prompt)),
             (agent, _) => agent,
@@ -191,7 +192,7 @@ mod tests {
         let request = NewWorktree {
             dir: "/src/app".into(),
             name: "ask/why".into(),
-            agent: Some(monarch_core::AgentKind::Claude),
+            agent: Some(monarch_core::AgentId::new("claude")),
             prompt: Some("why is it slow?".into()),
             ..NewWorktree::default()
         };

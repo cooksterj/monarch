@@ -1,6 +1,6 @@
 //! `agent.report`: what an agent's hook says it is doing.
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 use serde::{Deserialize, Serialize};
 
 use crate::{BackgroundTask, SubagentReport};
@@ -19,7 +19,7 @@ pub struct AgentReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pane: Option<PaneId>,
     /// Which agent reports.
-    pub agent: AgentKind,
+    pub agent: AgentId,
     /// Its new state; `None` leaves the state as it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<AgentState>,
@@ -53,7 +53,7 @@ impl AgentReport {
 
     /// A report from `agent` in `pane` that changes nothing yet.
     #[must_use]
-    pub fn new(pane: PaneId, agent: AgentKind) -> Self {
+    pub fn new(pane: PaneId, agent: AgentId) -> Self {
         Self {
             pane: Some(pane),
             ..Self::unplaced(agent)
@@ -62,7 +62,7 @@ impl AgentReport {
 
     /// A report from `agent` that does not know its pane.
     #[must_use]
-    pub fn unplaced(agent: AgentKind) -> Self {
+    pub fn unplaced(agent: AgentId) -> Self {
         Self {
             pane: None,
             agent,
@@ -85,7 +85,7 @@ mod tests {
     fn only_set_fields_are_sent() {
         let report = AgentReport {
             state: Some(AgentState::Blocked),
-            ..AgentReport::new(PaneId(2), AgentKind::Claude)
+            ..AgentReport::new(PaneId(2), AgentId::new("claude"))
         };
         let json = serde_json::to_string(&report).expect("json");
         assert_eq!(json, r#"{"pane":2,"agent":"claude","state":"blocked"}"#);
@@ -97,7 +97,7 @@ mod tests {
     fn reports_without_a_pane_carry_where_the_agent_works() {
         let report = AgentReport {
             cwd: Some("/w".into()),
-            ..AgentReport::unplaced(AgentKind::Codex)
+            ..AgentReport::unplaced(AgentId::new("codex"))
         };
         let json = serde_json::to_string(&report).expect("json");
         assert_eq!(json, r#"{"agent":"codex","cwd":"/w"}"#);
@@ -108,8 +108,13 @@ mod tests {
     }
 
     #[test]
-    fn unknown_agents_are_refused() {
+    fn any_agent_id_is_carried() {
         let line = r#"{"pane":2,"agent":"gemini"}"#;
-        assert!(serde_json::from_str::<AgentReport>(line).is_err());
+        let report: AgentReport = serde_json::from_str(line).expect("any id");
+        assert_eq!(report.agent, AgentId::new("gemini"));
+        assert!(
+            serde_json::from_str::<AgentReport>(r#"{"pane":2}"#).is_err(),
+            "one is needed"
+        );
     }
 }

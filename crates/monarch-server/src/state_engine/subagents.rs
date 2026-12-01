@@ -180,7 +180,7 @@ fn update(child: &mut SubagentStatus, sub: &SubagentReport) {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
 
     use super::*;
 
@@ -190,7 +190,7 @@ mod tests {
         AgentReport {
             state: Some(state),
             activity: activity.map(Into::into),
-            ..AgentReport::new(P, AgentKind::Claude)
+            ..AgentReport::new(P, AgentId::new("claude"))
         }
     }
 
@@ -210,7 +210,7 @@ mod tests {
                 state: Some(state),
                 activity: activity.map(Into::into),
             }),
-            ..AgentReport::new(P, AgentKind::Claude)
+            ..AgentReport::new(P, AgentId::new("claude"))
         }
     }
 
@@ -227,7 +227,7 @@ mod tests {
                 state: running.then_some(AgentState::Working),
                 activity: None,
             }),
-            ..AgentReport::new(P, AgentKind::Claude)
+            ..AgentReport::new(P, AgentId::new("claude"))
         }
     }
 

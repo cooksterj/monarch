@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use monarch_core::{AgentConfig, AgentKind, Config};
+use monarch_core::{AgentConfig, AgentId, AgentRegistry, Config};
 
 use crate::PaneSpec;
 
@@ -12,7 +12,7 @@ use crate::PaneSpec;
 pub struct LaunchConfig {
     /// How each agent is launched and resumed (`[agents.<id>]`, or the
     /// built-in when the table is missing or names no command).
-    pub agents: BTreeMap<AgentKind, AgentConfig>,
+    pub agents: BTreeMap<AgentId, AgentConfig>,
     /// Scrollback lines for shell panes.
     pub scrollback: usize,
     /// Scrollback lines for panes Monarch started as an agent.
@@ -33,9 +33,9 @@ impl Default for LaunchConfig {
 impl From<&Config> for LaunchConfig {
     fn from(config: &Config) -> Self {
         Self {
-            agents: AgentKind::ALL
-                .into_iter()
-                .map(|kind| (kind, config.agent(kind)))
+            agents: AgentRegistry::builtin()
+                .ids()
+                .map(|id| (id.clone(), config.agent(id)))
                 .collect(),
             scrollback: config.terminal.scrollback,
             agent_scrollback: config.terminal.agent_scrollback,
@@ -46,13 +46,13 @@ impl From<&Config> for LaunchConfig {
 }
 
 impl LaunchConfig {
-    /// How `kind` is launched.
+    /// How `agent` is launched.
     #[must_use]
-    pub fn agent(&self, kind: AgentKind) -> AgentConfig {
+    pub fn agent(&self, agent: &AgentId) -> AgentConfig {
         self.agents
-            .get(&kind)
+            .get(agent)
             .cloned()
-            .unwrap_or_else(|| AgentConfig::for_kind(kind))
+            .unwrap_or_else(|| AgentConfig::for_agent(agent))
     }
 
     /// The scrollback `spec`'s pane gets.
@@ -68,13 +68,11 @@ impl LaunchConfig {
     /// Which agent a foreground program is, by its name: the configured
     /// commands (a wrapper named in `command`) and the built-in names.
     #[must_use]
-    pub fn programs(&self) -> BTreeMap<String, AgentKind> {
-        let mut out: BTreeMap<String, AgentKind> = AgentKind::ALL
-            .into_iter()
-            .map(|kind| (kind.program().to_owned(), kind))
-            .collect();
-        for (kind, agent) in &self.agents {
-            out.entry(agent.program_name().to_owned()).or_insert(*kind);
+    pub fn programs(&self) -> BTreeMap<String, AgentId> {
+        let mut out = AgentRegistry::builtin().programs();
+        for (id, agent) in &self.agents {
+            out.entry(agent.program_name().to_owned())
+                .or_insert_with(|| id.clone());
         }
         out
     }
@@ -90,7 +88,7 @@ mod tests {
         assert_eq!(launch.scrollback, 10_000);
         assert_eq!(launch.agent_scrollback, 5_000);
         assert!(launch.env.is_empty() && launch.resume_agents);
-        assert_eq!(launch.agent(AgentKind::Claude).command, "claude");
+        assert_eq!(launch.agent(&AgentId::new("claude")).command, "claude");
     }
 
     #[test]
@@ -100,7 +98,7 @@ mod tests {
             agent_scrollback: 4,
             ..LaunchConfig::default()
         };
-        let agent = PaneSpec::agent(AgentKind::Codex, &launch.agent(AgentKind::Codex));
+        let agent = PaneSpec::agent(AgentId::new("codex"), &launch.agent(&AgentId::new("codex")));
         assert_eq!(launch.scrollback_for(&agent), 4);
         assert_eq!(launch.scrollback_for(&PaneSpec::default()), 9);
     }
@@ -110,9 +108,9 @@ mod tests {
         let mut config = Config::default();
         config.agents.get_mut("claude").expect("claude").command = "/opt/my-claude".into();
         let programs = LaunchConfig::from(&config).programs();
-        assert_eq!(programs.get("my-claude"), Some(&AgentKind::Claude));
-        assert_eq!(programs.get("claude"), Some(&AgentKind::Claude));
-        assert_eq!(programs.get("codex"), Some(&AgentKind::Codex));
+        assert_eq!(programs.get("my-claude"), Some(&AgentId::new("claude")));
+        assert_eq!(programs.get("claude"), Some(&AgentId::new("claude")));
+        assert_eq!(programs.get("codex"), Some(&AgentId::new("codex")));
         assert_eq!(programs.get("zsh"), None);
     }
 
@@ -123,8 +121,8 @@ mod tests {
             ..LaunchConfig::default()
         };
         assert_eq!(
-            launch.agent(AgentKind::Codex),
-            AgentConfig::for_kind(AgentKind::Codex)
+            launch.agent(&AgentId::new("codex")),
+            AgentConfig::for_agent(&AgentId::new("codex"))
         );
     }
 }

@@ -31,7 +31,7 @@ impl AttachState {
                         .trim_end()
                         .to_owned(),
                     state: agent.state,
-                    agent: agent.agent,
+                    agent: agent.agent.clone(),
                     look: None,
                     detail: activity(agent).or_else(|| place.and_then(where_in)),
                     age: self.age(pane, now),
@@ -248,7 +248,7 @@ mod tests {
             unreachable!("state() has a layout");
         };
         layout.tabs[0].focus = PaneId(1);
-        layout.tabs[0].panes[0].agent.agent = Some(monarch_core::AgentKind::Claude);
+        layout.tabs[0].panes[0].agent.agent = Some(monarch_core::AgentId::new("claude"));
         layout.tabs[1].name = Some("api".into());
         assert_eq!(state.tab_labels().0, ["1 ✻ claude", "2 api"]);
         let agents: Vec<_> = state
@@ -259,7 +259,7 @@ mod tests {
             .collect();
         assert_eq!(
             agents,
-            [monarch_core::AgentKind::Claude],
+            [monarch_core::AgentId::new("claude")],
             "only the claude pane"
         );
     }
@@ -384,7 +384,7 @@ mod tests {
         let status = |state, activity: Option<&str>| AgentStatus {
             state,
             activity: activity.map(Into::into),
-            agent: Some(monarch_core::AgentKind::Claude),
+            agent: Some(monarch_core::AgentId::new("claude")),
             subagents: Vec::new(),
             queued: Vec::new(),
         };
@@ -447,7 +447,7 @@ mod tests {
         let status = AgentStatus {
             state: AgentState::Blocked,
             activity: Some("Allow Bash ls? · Explore".into()),
-            agent: Some(monarch_core::AgentKind::Claude),
+            agent: Some(monarch_core::AgentId::new("claude")),
             subagents: vec![child],
             queued: Vec::new(),
         };
@@ -482,7 +482,7 @@ mod tests {
         let status = AgentStatus {
             state: AgentState::Working,
             activity: Some("Edit a.rs".into()),
-            agent: Some(monarch_core::AgentKind::Claude),
+            agent: Some(monarch_core::AgentId::new("claude")),
             subagents: Vec::new(),
             queued: vec!["why?".into(), "how?".into()],
         };

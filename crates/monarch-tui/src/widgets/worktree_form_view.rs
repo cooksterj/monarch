@@ -1,7 +1,7 @@
 //! Draws the new-worktree form: a small box near the top with the branch
 //! being typed, what to start in it, and how the last attempt went.
 
-use monarch_core::Theme;
+use monarch_core::{AgentId, Theme};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
@@ -9,7 +9,7 @@ use ratatui::text::Line;
 use ratatui::widgets::Widget;
 
 use super::PopupFrame;
-use crate::{Chrome, WORKTREE_CHOICES, WorktreeForm};
+use crate::{Chrome, WorktreeForm, worktree_choices};
 
 /// Widest the box gets.
 const WIDTH: u16 = 60;
@@ -59,8 +59,8 @@ impl WorktreeFormView<'_> {
 
     fn draw_choices(&self, x: u16, y: u16, room: u16, buf: &mut Buffer) {
         let mut x = x;
-        for (i, choice) in WORKTREE_CHOICES.iter().enumerate() {
-            let name = choice.map_or("shell", |k| k.name());
+        for (i, choice) in worktree_choices().iter().enumerate() {
+            let name = choice.as_ref().map_or("shell", AgentId::as_str);
             let style = if i == self.form.choice() {
                 Style::new().add_modifier(Modifier::REVERSED)
             } else {
@@ -158,13 +158,13 @@ impl Widget for WorktreeFormView<'_> {
 
 /// `Claude Code, asked your prompt`, or for several, each with the end
 /// with the end of its branch: `Claude Code (-claude), Codex (-codex)`.
-fn asked_line(kinds: &[monarch_core::AgentKind]) -> String {
+fn asked_line(kinds: &[monarch_core::AgentId]) -> String {
     if let [kind] = kinds {
         return format!("{}, asked your prompt", kind.display_name());
     }
     let names: Vec<String> = kinds
         .iter()
-        .map(|k| format!("{} (-{})", k.display_name(), k.name()))
+        .map(|k| format!("{} (-{k})", k.display_name()))
         .collect();
     names.join(", ")
 }
@@ -175,7 +175,7 @@ fn inner(popup: Rect) -> Rect {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
 
     use crate::OverlayKey;
 
@@ -223,14 +223,22 @@ mod tests {
 
     #[test]
     fn an_ask_shows_its_agents_instead_of_the_choices() {
-        let one = WorktreeForm::for_ask("/r", vec![AgentKind::Claude], "x".into(), "why slow");
+        let one = WorktreeForm::for_ask("/r", vec![AgentId::new("claude")], "x".into(), "why slow");
         insta::assert_snapshot!(draw(&one, 64), @"
         ╭ new worktree ────────────────────────────────────────────╮
         │ branch  ask/why-slow                                     │
         │ start   Claude Code, asked your prompt                   │
         ╰ enter create · esc cancel ───────────────────────────────╯
         ");
-        let both = WorktreeForm::for_ask("/r", AgentKind::ALL.to_vec(), "x".into(), "why slow");
+        let both = WorktreeForm::for_ask(
+            "/r",
+            monarch_core::AgentRegistry::builtin()
+                .ids()
+                .cloned()
+                .collect(),
+            "x".into(),
+            "why slow",
+        );
         insta::assert_snapshot!(draw(&both, 64), @"
         ╭ new worktree for each agent ─────────────────────────────╮
         │ branch  ask/why-slow                                     │

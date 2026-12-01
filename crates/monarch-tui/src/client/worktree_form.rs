@@ -1,15 +1,19 @@
 //! The new-worktree form: a branch name and what to start in it, or (from
 //! the ask composer) the agents to start, each asked the prompt.
 
-use monarch_core::AgentKind;
+use monarch_core::{AgentId, AgentRegistry};
 use monarch_proto::NewWorktree;
 
 use super::WorktreeStep;
 use crate::OverlayKey;
 
-/// What the new tab can run, in the order the form offers it.
-pub const WORKTREE_CHOICES: [Option<AgentKind>; 3] =
-    [None, Some(AgentKind::Claude), Some(AgentKind::Codex)];
+/// What the new tab can run, in the order the form offers it: a shell,
+/// then each agent.
+#[must_use]
+pub fn worktree_choices() -> Vec<Option<AgentId>> {
+    let agents = AgentRegistry::builtin().ids().cloned().map(Some);
+    std::iter::once(None).chain(agents).collect()
+}
 
 /// Longest branch name made from an ask, before any agent suffix.
 const SUGGESTED: usize = 40;
@@ -30,7 +34,7 @@ pub struct WorktreeForm {
 /// worktree, and what each is asked first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Asked {
-    kinds: Vec<AgentKind>,
+    kinds: Vec<AgentId>,
     prompt: String,
     /// More than one agent: each branch ends in its agent's name.
     several: bool,
@@ -56,7 +60,7 @@ impl WorktreeForm {
     #[must_use]
     pub fn for_ask(
         dir: impl Into<String>,
-        kinds: Vec<AgentKind>,
+        kinds: Vec<AgentId>,
         prompt: String,
         words: &str,
     ) -> Self {
@@ -74,7 +78,7 @@ impl WorktreeForm {
 
     /// The agents it starts, when it came from the ask composer.
     #[must_use]
-    pub fn asked_agents(&self) -> Option<&[AgentKind]> {
+    pub fn asked_agents(&self) -> Option<&[AgentId]> {
         self.asked.as_ref().map(|a| a.kinds.as_slice())
     }
 
@@ -88,7 +92,7 @@ impl WorktreeForm {
         if self.busy {
             return WorktreeStep::Open;
         }
-        let count = WORKTREE_CHOICES.len();
+        let count = worktree_choices().len();
         match key {
             OverlayKey::Char(c) if !c.is_whitespace() => self.edit(|n| n.push(c)),
             OverlayKey::Backspace => self.edit(|n| {
@@ -127,7 +131,7 @@ impl WorktreeForm {
         NewWorktree {
             dir: self.dir.clone(),
             name: self.name.clone(),
-            agent: WORKTREE_CHOICES[self.choice],
+            agent: worktree_choices().swap_remove(self.choice),
             root,
             ..NewWorktree::default()
         }
@@ -144,8 +148,8 @@ impl WorktreeForm {
             .kinds
             .iter()
             .map(|kind| NewWorktree {
-                name: self.branch_for(*kind),
-                agent: Some(*kind),
+                name: self.branch_for(kind),
+                agent: Some(kind.clone()),
                 prompt: Some(asked.prompt.clone()),
                 ..self.request(root.clone())
             })
@@ -158,9 +162,9 @@ impl WorktreeForm {
         let Some(kinds) = self.asked.as_ref().map(|a| a.kinds.clone()) else {
             return true;
         };
-        let left: Vec<AgentKind> = kinds
+        let left: Vec<AgentId> = kinds
             .into_iter()
-            .filter(|k| self.branch_for(*k) != branch)
+            .filter(|k| self.branch_for(k) != branch)
             .collect();
         let done = left.is_empty();
         if let Some(asked) = self.asked.as_mut() {
@@ -171,9 +175,9 @@ impl WorktreeForm {
 
     /// The branch `kind` gets: the name, ending in the agent's name when
     /// the ask starts several (`ask/why-claude`, `ask/why-codex`).
-    fn branch_for(&self, kind: AgentKind) -> String {
+    fn branch_for(&self, kind: &AgentId) -> String {
         match &self.asked {
-            Some(asked) if asked.several => format!("{}-{}", self.name, kind.name()),
+            Some(asked) if asked.several => format!("{}-{}", self.name, kind),
             _ => self.name.clone(),
         }
     }
@@ -184,7 +188,7 @@ impl WorktreeForm {
         &self.name
     }
 
-    /// Index of the chosen program in [`WORKTREE_CHOICES`].
+    /// Index of the chosen program in [`worktree_choices`].
     #[must_use]
     pub fn choice(&self) -> usize {
         self.choice
@@ -257,7 +261,7 @@ mod tests {
         let request = form.request(Some("/wt".into()));
         assert_eq!(
             (request.dir.as_str(), request.name.as_str(), request.agent),
-            ("/src/app", "feat/xy", Some(AgentKind::Codex))
+            ("/src/app", "feat/xy", Some(AgentId::new("codex")))
         );
         assert_eq!(request.root.as_deref(), Some("/wt"));
     }
@@ -284,12 +288,12 @@ mod tests {
     fn an_ask_names_the_branch_from_its_words_and_starts_its_agent_asked() {
         let mut form = WorktreeForm::for_ask(
             "/src/app",
-            vec![AgentKind::Codex],
+            vec![AgentId::new("codex")],
             "why?\n```x```".into(),
             "Why is it SLOW?",
         );
         assert_eq!(form.name(), "ask/why-is-it-slow");
-        assert_eq!(form.asked_agents(), Some(&[AgentKind::Codex][..]));
+        assert_eq!(form.asked_agents(), Some(&[AgentId::new("codex")][..]));
         form.key(OverlayKey::Tab);
         assert_eq!(form.choice(), 0, "the agent is fixed");
         typed(&mut form, "-x");
@@ -297,14 +301,19 @@ mod tests {
         let sent = form.requests(None);
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].name, "ask/why-is-it-slow-x");
-        assert_eq!(sent[0].agent, Some(AgentKind::Codex));
+        assert_eq!(sent[0].agent, Some(AgentId::new("codex")));
         assert_eq!(sent[0].prompt.as_deref(), Some("why?\n```x```"));
         assert!(form.made("ask/why-is-it-slow-x"));
     }
 
     #[test]
     fn several_agents_get_a_worktree_each_and_a_retry_makes_only_the_rest() {
-        let mut form = WorktreeForm::for_ask("/r", AgentKind::ALL.to_vec(), "go".into(), "go");
+        let mut form = WorktreeForm::for_ask(
+            "/r",
+            AgentRegistry::builtin().ids().cloned().collect(),
+            "go".into(),
+            "go",
+        );
         let names: Vec<String> = form.requests(None).into_iter().map(|r| r.name).collect();
         assert_eq!(names, ["ask/go-claude", "ask/go-codex"]);
         assert!(!form.made("ask/go-codex"), "claude still to come");

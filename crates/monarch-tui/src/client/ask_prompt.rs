@@ -1,7 +1,7 @@
 //! The ask composer: a prompt for an agent, the agent it goes to, and
 //! what it quotes (a selection or a review hunk, or nothing).
 
-use monarch_core::{Action, AgentKind, AgentState};
+use monarch_core::{Action, AgentId, AgentRegistry, AgentState};
 
 use super::{AskStep, AskTarget, Picker, Quote};
 use crate::{OverlayKey, PickerItem, PickerStep};
@@ -149,10 +149,11 @@ fn items(targets: &[AskTarget], worktree: bool) -> Vec<PickerItem> {
 }
 
 /// What the start rows start, in order: each agent alone, then every one.
-fn starts() -> Vec<Vec<AgentKind>> {
-    let mut starts: Vec<Vec<AgentKind>> = AgentKind::ALL.iter().map(|k| vec![*k]).collect();
-    if AgentKind::ALL.len() > 1 {
-        starts.push(AgentKind::ALL.to_vec());
+fn starts() -> Vec<Vec<AgentId>> {
+    let all: Vec<AgentId> = AgentRegistry::builtin().ids().cloned().collect();
+    let mut starts: Vec<Vec<AgentId>> = all.iter().map(|k| vec![k.clone()]).collect();
+    if all.len() > 1 {
+        starts.push(all);
     }
     starts
 }
@@ -246,7 +247,7 @@ mod tests {
         assert_eq!(
             prompt.key(OverlayKey::Enter),
             AskStep::Start {
-                kinds: vec![AgentKind::Claude],
+                kinds: vec![AgentId::new("claude")],
                 text: "why?\n\nSelected in pane 9:\n```\npanic!()\n```".into()
             }
         );
@@ -276,7 +277,7 @@ mod tests {
         assert_eq!(
             prompt.key(OverlayKey::Enter),
             AskStep::Start {
-                kinds: AgentKind::ALL.to_vec(),
+                kinds: AgentRegistry::builtin().ids().cloned().collect(),
                 text: "go".into()
             }
         );
@@ -299,7 +300,7 @@ mod tests {
         assert_eq!(
             prompt.key(OverlayKey::Enter),
             AskStep::StartInWorktree {
-                kinds: vec![AgentKind::Codex],
+                kinds: vec![AgentId::new("codex")],
                 text: "why?\n\nSelected in pane 9:\n```\npanic!()\n```".into(),
                 words: "why?".into(),
             },

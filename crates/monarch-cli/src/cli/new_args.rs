@@ -1,7 +1,7 @@
 //! Arguments for `monarch new`.
 
 use clap::Args;
-use monarch_core::AgentKind;
+use monarch_core::AgentId;
 
 /// A new worktree with a tab working in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Args)]
@@ -13,7 +13,7 @@ pub struct NewArgs {
     /// Start this agent in the new tab instead of a shell: `claude` or
     /// `codex`.
     #[arg(long, value_name = "AGENT")]
-    pub agent: Option<AgentKind>,
+    pub agent: Option<AgentId>,
     /// What a new branch starts from (default: the current commit).
     #[arg(long, value_name = "REF")]
     pub base: Option<String>,
@@ -45,7 +45,7 @@ mod tests {
             .expect("parses")
             .args;
         assert_eq!(parsed.name, "feat/x");
-        assert_eq!(parsed.agent, Some(AgentKind::Claude));
+        assert_eq!(parsed.agent, Some(AgentId::new("claude")));
         assert_eq!(parsed.base.as_deref(), Some("main"));
         assert!(Wrap::try_parse_from(["new"]).is_err());
         assert!(Wrap::try_parse_from(["new", "x", "--agent", "vim"]).is_err());

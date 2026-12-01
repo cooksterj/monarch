@@ -5,7 +5,7 @@
 //! Blocked or Done, so the user answering the pane ends it: an agent goes
 //! back to Idle, and a plain program back to a shell.
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 use monarch_detect::OscSignal;
 use monarch_proto::AgentStatus;
 
@@ -18,13 +18,13 @@ impl StateEngine {
         &mut self,
         pane: PaneId,
         signal: &OscSignal,
-        agent: Option<AgentKind>,
+        agent: Option<AgentId>,
     ) -> Option<AgentStatus> {
         if self.hooked.contains(&pane) {
             return None;
         }
         let current = self.status(pane);
-        let agent = agent.or(current.agent);
+        let agent = agent.or_else(|| current.agent.clone());
         if agent.is_none() && signal.state == AgentState::Idle {
             // A plain program finished its progress: a shell again.
             self.guessed.remove(&pane);
@@ -62,7 +62,7 @@ impl StateEngine {
             AgentStatus {
                 state: AgentState::Idle,
                 activity: None,
-                agent: current.agent,
+                agent: current.agent.clone(),
                 subagents: Vec::new(),
                 queued: Vec::new(),
             }
@@ -105,15 +105,15 @@ mod tests {
     #[test]
     fn notifications_set_state_until_answered() {
         let mut engine = StateEngine::default();
-        let codex = Some(AgentKind::Codex);
-        let blocked = engine.signal(PaneId(1), &osc(9, "Approval requested: rm"), codex);
+        let codex = Some(AgentId::new("codex"));
+        let blocked = engine.signal(PaneId(1), &osc(9, "Approval requested: rm"), codex.clone());
         assert_eq!(blocked.as_ref().map(|s| s.state), Some(AgentState::Blocked));
         assert_eq!(
             blocked.and_then(|s| s.activity).as_deref(),
             Some("Approval requested: rm")
         );
         let idle = engine.answered(PaneId(1)).expect("changed");
-        assert_eq!((idle.state, idle.agent), (AgentState::Idle, codex));
+        assert_eq!((idle.state, idle.agent), (AgentState::Idle, codex.clone()));
         assert_eq!(engine.answered(PaneId(1)), None, "nothing left to answer");
         let working = engine
             .signal(PaneId(1), &osc(9, "4;3"), None)
@@ -148,7 +148,7 @@ mod tests {
         let mut engine = StateEngine::default();
         let working = AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(PaneId(3), AgentKind::Claude)
+            ..AgentReport::new(PaneId(3), AgentId::new("claude"))
         };
         engine.report(PaneId(3), &working);
         assert_eq!(engine.signal(PaneId(3), &osc(9, "Done!"), None), None);

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentRegistry, AgentState, PaneId};
 use monarch_detect::OscSignal;
 use monarch_proto::{AgentReport, AgentStatus, AgentTransition, StatusSource};
 
@@ -13,14 +13,14 @@ use super::SessionState;
 impl SessionState {
     /// Names the programs that count as agents (configured wrappers
     /// beside the built-in names).
-    pub fn set_agent_programs(&mut self, programs: BTreeMap<String, AgentKind>) {
+    pub fn set_agent_programs(&mut self, programs: BTreeMap<String, AgentId>) {
         self.agent_programs = programs;
     }
 
     /// The agent `program` (a foreground process name) is, if any.
     #[must_use]
-    pub fn agent_for_program(&self, program: &str) -> Option<AgentKind> {
-        self.agent_programs.get(program).copied()
+    pub fn agent_for_program(&self, program: &str) -> Option<AgentId> {
+        self.agent_programs.get(program).cloned()
     }
 
     /// What `pane`'s agent is doing.
@@ -70,7 +70,7 @@ impl SessionState {
     }
 
     /// Monarch started `kind` in `pane`; tells every client.
-    pub fn launched_agent(&mut self, pane: PaneId, kind: AgentKind) {
+    pub fn launched_agent(&mut self, pane: PaneId, kind: AgentId) {
         if let Some(status) = self.agents.launched(pane, kind) {
             self.agent_changed(pane, status);
         }
@@ -133,7 +133,7 @@ impl SessionState {
             return Some(pane);
         }
         let cwd = Path::new(report.cwd.as_deref()?);
-        let program = report.agent.program();
+        let program = AgentRegistry::builtin().program(&report.agent);
         let candidates: Vec<PaneId> = self
             .panes
             .iter()
@@ -148,7 +148,7 @@ impl SessionState {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
     use monarch_proto::ServerMsg;
     use tokio::sync::mpsc;
 
@@ -169,13 +169,13 @@ mod tests {
         let report = AgentReport {
             state: Some(AgentState::Working),
             activity: Some("Bash cargo test".into()),
-            ..AgentReport::new(PaneId(1), AgentKind::Claude)
+            ..AgentReport::new(PaneId(1), AgentId::new("claude"))
         };
         assert_eq!(state.report_agent(&report), Some(PaneId(1)));
         let status = AgentStatus {
             state: AgentState::Working,
             activity: Some("Bash cargo test".into()),
-            agent: Some(AgentKind::Claude),
+            agent: Some(AgentId::new("claude")),
             subagents: Vec::new(),
             queued: Vec::new(),
         };
@@ -209,7 +209,7 @@ mod tests {
         while rx.try_recv().is_ok() {}
         let report = AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(PaneId(1), AgentKind::Claude)
+            ..AgentReport::new(PaneId(1), AgentId::new("claude"))
         };
         state.report_agent(&report);
         let timing = state.summary(PaneId(1)).timing;
@@ -247,7 +247,7 @@ mod tests {
         AgentReport {
             state: Some(state),
             activity: Some("Fixed it.".into()),
-            ..AgentReport::new(pane, AgentKind::Claude)
+            ..AgentReport::new(pane, AgentId::new("claude"))
         }
     }
 
@@ -285,14 +285,17 @@ mod tests {
     #[test]
     fn a_configured_wrapper_counts_as_its_agent() {
         let mut state = SessionState::default();
-        assert_eq!(state.agent_for_program("claude"), Some(AgentKind::Claude));
+        assert_eq!(
+            state.agent_for_program("claude"),
+            Some(AgentId::new("claude"))
+        );
         assert_eq!(state.agent_for_program("my-claude"), None);
         let mut programs = BTreeMap::new();
-        programs.insert("my-claude".to_owned(), AgentKind::Claude);
+        programs.insert("my-claude".to_owned(), AgentId::new("claude"));
         state.set_agent_programs(programs);
         assert_eq!(
             state.agent_for_program("my-claude"),
-            Some(AgentKind::Claude)
+            Some(AgentId::new("claude"))
         );
         assert_eq!(state.agent_for_program("claude"), None, "as given");
     }
@@ -300,7 +303,7 @@ mod tests {
     #[test]
     fn unknown_panes_are_refused() {
         let mut state = SessionState::default();
-        let report = AgentReport::new(PaneId(9), AgentKind::Codex);
+        let report = AgentReport::new(PaneId(9), AgentId::new("codex"));
         assert_eq!(state.report_agent(&report), None);
     }
 
@@ -316,7 +319,7 @@ mod tests {
             state: Some(AgentState::Working),
             session_id: Some(session.into()),
             cwd: Some(cwd.into()),
-            ..AgentReport::unplaced(AgentKind::Codex)
+            ..AgentReport::unplaced(AgentId::new("codex"))
         }
     }
 
@@ -351,7 +354,7 @@ mod tests {
         );
         assert_eq!(state.report_agent(&unplaced("d", "/nowhere")), None);
         let mut claude = unplaced("e", "/w/api");
-        claude.agent = AgentKind::Claude;
+        claude.agent = AgentId::new("claude");
         assert_eq!(
             state.report_agent(&claude),
             None,
@@ -371,7 +374,7 @@ mod tests {
         let status = state.agent_status(PaneId(1));
         assert_eq!(
             (status.state, status.agent),
-            (AgentState::Blocked, Some(AgentKind::Codex))
+            (AgentState::Blocked, Some(AgentId::new("codex")))
         );
         assert!(rx.try_recv().is_ok(), "clients told");
         state.answered(PaneId(1), b"\x1b[A");

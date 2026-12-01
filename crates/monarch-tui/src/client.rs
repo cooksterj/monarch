@@ -136,5 +136,5 @@ pub use sidebar_scroll::SidebarScroll;
 pub use tty_feed::TtyFeed;
 pub use welcome_state::{WELCOME_STEP, WelcomeState};
 pub use window_title::WindowTitle;
-pub use worktree_form::{WORKTREE_CHOICES, WorktreeForm};
+pub use worktree_form::{WorktreeForm, worktree_choices};
 pub use worktree_step::WorktreeStep;

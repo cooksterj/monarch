@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use monarch_core::{AgentConfig, AgentKind, PaneId};
+use monarch_core::{AgentConfig, AgentId, PaneId};
 
 /// The bytes an inbox key sends, and how to say what was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,11 +27,11 @@ impl QuickAnswer {
     #[must_use]
     pub fn resolve(
         agents: &BTreeMap<String, AgentConfig>,
-        kind: Option<AgentKind>,
+        kind: Option<AgentId>,
         key: char,
     ) -> Self {
         let mapped = kind
-            .and_then(|k| agents.get(k.name()))
+            .and_then(|k| agents.get(k.as_str()))
             .and_then(|a| a.quick_answer(key));
         match mapped {
             Some(text) => Self {
@@ -87,18 +87,18 @@ mod tests {
 
     #[test]
     fn keys_map_per_agent_and_pass_through_otherwise() {
-        let yes = QuickAnswer::resolve(&agents(), Some(AgentKind::Claude), 'y');
+        let yes = QuickAnswer::resolve(&agents(), Some(AgentId::new("claude")), 'y');
         assert_eq!((yes.bytes.as_slice(), yes.mapped), (b"1".as_slice(), true));
         assert_eq!(yes.notice(PaneId(3)), "answered y to pane 3 (sent 1)");
-        let no = QuickAnswer::resolve(&agents(), Some(AgentKind::Claude), 'n');
+        let no = QuickAnswer::resolve(&agents(), Some(AgentId::new("claude")), 'n');
         assert_eq!(no.bytes, b"\x1b");
         assert_eq!(no.notice(PaneId(3)), "answered n to pane 3 (sent Esc)");
-        let codex = QuickAnswer::resolve(&agents(), Some(AgentKind::Codex), 'y');
+        let codex = QuickAnswer::resolve(&agents(), Some(AgentId::new("codex")), 'y');
         assert_eq!(
             (codex.bytes.as_slice(), codex.mapped),
             (b"y".as_slice(), true)
         );
-        let two = QuickAnswer::resolve(&agents(), Some(AgentKind::Claude), '2');
+        let two = QuickAnswer::resolve(&agents(), Some(AgentId::new("claude")), '2');
         assert_eq!((two.bytes.as_slice(), two.mapped), (b"2".as_slice(), false));
         assert_eq!(two.notice(PaneId(5)), "sent 2 to pane 5");
         let unknown = QuickAnswer::resolve(&agents(), None, 'y');
@@ -106,7 +106,7 @@ mod tests {
             (unknown.bytes.as_slice(), unknown.mapped),
             (b"y".as_slice(), false)
         );
-        let none = QuickAnswer::resolve(&BTreeMap::new(), Some(AgentKind::Claude), 'y');
+        let none = QuickAnswer::resolve(&BTreeMap::new(), Some(AgentId::new("claude")), 'y');
         assert!(!none.mapped, "no table for the agent: typed as it is");
     }
 
@@ -116,10 +116,10 @@ mod tests {
         let claude = agents.get_mut("claude").expect("claude");
         claude.quick_answers.insert("a".into(), "2\r".into());
         claude.quick_answers.insert("e".into(), "\r".into());
-        let always = QuickAnswer::resolve(&agents, Some(AgentKind::Claude), 'a');
+        let always = QuickAnswer::resolve(&agents, Some(AgentId::new("claude")), 'a');
         assert_eq!(always.bytes, b"2\r");
         assert_eq!(always.notice(PaneId(1)), "answered a to pane 1 (sent 2?)");
-        let enter = QuickAnswer::resolve(&agents, Some(AgentKind::Claude), 'e');
+        let enter = QuickAnswer::resolve(&agents, Some(AgentId::new("claude")), 'e');
         assert_eq!(enter.notice(PaneId(1)), "answered e to pane 1 (sent Enter)");
     }
 }

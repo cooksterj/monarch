@@ -59,7 +59,7 @@ impl SessionState {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentKind, AgentState};
+    use monarch_core::{AgentId, AgentState};
     use monarch_proto::AgentReport;
 
     use tokio::sync::mpsc::{self, Receiver};
@@ -85,7 +85,7 @@ mod tests {
     fn working(pane: PaneId) -> AgentReport {
         AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(pane, AgentKind::Claude)
+            ..AgentReport::new(pane, AgentId::new("claude"))
         }
     }
 

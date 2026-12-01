@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use monarch_core::{AgentKind, PaneId};
+use monarch_core::{AgentId, PaneId};
 use monarch_proto::{AgentReport, Review};
 use tokio::sync::Notify;
 use tokio::sync::mpsc::UnboundedSender;
@@ -141,7 +141,7 @@ impl ServerContext {
     /// The PTY or program could not be started.
     pub fn spawn_agent_at(
         &self,
-        kind: AgentKind,
+        kind: &AgentId,
         placement: Placement,
     ) -> Result<PaneId, ServerError> {
         let spec = self.agent_spec(kind);
@@ -151,10 +151,10 @@ impl ServerContext {
     /// What a pane running agent `kind` in the focused pane's directory
     /// starts with.
     #[must_use]
-    pub fn agent_spec(&self, kind: AgentKind) -> PaneSpec {
+    pub fn agent_spec(&self, kind: &AgentId) -> PaneSpec {
         PaneSpec {
             cwd: self.focused_cwd(),
-            ..PaneSpec::agent(kind, &self.launch.agent(kind))
+            ..PaneSpec::agent(kind.clone(), &self.launch.agent(kind))
         }
     }
 
@@ -209,7 +209,7 @@ impl ServerContext {
         let mut state = self.lock();
         state.insert_pane_at(id, Box::new(runtime), placement);
         if let Some(agent) = &spec.agent {
-            state.launched_agent(id, agent.kind);
+            state.launched_agent(id, agent.kind.clone());
         }
         drop(state);
         self.remember(id, spec.clone());
@@ -275,7 +275,7 @@ impl ServerContext {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
     use monarch_proto::PanePlace;
 
     use crate::PaneSpec;
@@ -305,13 +305,16 @@ mod tests {
     #[test]
     fn agent_specs_launch_the_configured_command_where_the_focus_is() {
         let ctx = context();
-        let spec = ctx.agent_spec(AgentKind::Codex);
-        assert_eq!(spec.agent.as_ref().map(|a| a.kind), Some(AgentKind::Codex));
+        let spec = ctx.agent_spec(&AgentId::new("codex"));
+        assert_eq!(
+            spec.agent.as_ref().map(|a| a.kind.clone()),
+            Some(AgentId::new("codex"))
+        );
         assert_eq!(spec.argv, ["codex"]);
         assert_eq!(spec.cwd, None, "no pane focused");
         let id = ctx.insert_for_test(PaneSpec::default(), FakePane::with_pid(std::process::id()));
         ctx.lock().set_focus(id);
-        let spec = ctx.agent_spec(AgentKind::Claude);
+        let spec = ctx.agent_spec(&AgentId::new("claude"));
         assert_eq!(spec.argv.first().map(String::as_str), Some("claude"));
         assert!(spec.cwd.is_some(), "the focused pane's directory");
     }
@@ -328,21 +331,24 @@ mod tests {
 
     #[test]
     fn hook_reports_record_the_session_and_whether_it_talked() {
-        use monarch_core::{AgentConfig, AgentKind, AgentState};
+        use monarch_core::{AgentConfig, AgentId, AgentState};
         use monarch_proto::AgentReport;
 
         use crate::AgentHistory;
 
         let ctx = context();
         let id = ctx.insert_for_test(
-            PaneSpec::agent(AgentKind::Codex, &AgentConfig::for_kind(AgentKind::Codex)),
+            PaneSpec::agent(
+                AgentId::new("codex"),
+                &AgentConfig::for_agent(&AgentId::new("codex")),
+            ),
             FakePane::shell(),
         );
         let history = |ctx: &super::ServerContext| ctx.specs()[&id].agent.clone().expect("agent");
         let start = AgentReport {
             state: Some(AgentState::Idle),
             session_id: Some("s1".into()),
-            ..AgentReport::new(id, AgentKind::Codex)
+            ..AgentReport::new(id, AgentId::new("codex"))
         };
         ctx.record_session(id, &start);
         let agent = history(&ctx);
@@ -352,11 +358,11 @@ mod tests {
         );
         let prompt = AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(id, AgentKind::Codex)
+            ..AgentReport::new(id, AgentId::new("codex"))
         };
         ctx.record_session(id, &prompt);
         assert_eq!(history(&ctx).history, AgentHistory::Started);
-        ctx.record_session(id, &AgentReport::new(id, AgentKind::Claude));
+        ctx.record_session(id, &AgentReport::new(id, AgentId::new("claude")));
         assert_eq!(
             history(&ctx).history,
             AgentHistory::Started,

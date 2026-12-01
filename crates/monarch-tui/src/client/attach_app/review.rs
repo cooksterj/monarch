@@ -77,8 +77,8 @@ impl AttachApp {
         let agent = self
             .state
             .agent_kind(pane)
-            .map_or("the agent", |k| k.name());
-        self.popups.note = Some(NotePrompt::new(note, agent));
+            .map_or_else(|| "the agent".to_owned(), |k| k.to_string());
+        self.popups.note = Some(NotePrompt::new(note, &agent));
     }
 
     /// Keys while a note is being written.

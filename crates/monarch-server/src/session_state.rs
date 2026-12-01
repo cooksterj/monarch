@@ -19,7 +19,7 @@ mod waits;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use monarch_core::{AgentKind, ClientId, Clock, PaneId, Rect, SystemClock, Tab};
+use monarch_core::{AgentId, AgentRegistry, ClientId, Clock, PaneId, Rect, SystemClock, Tab};
 use monarch_proto::{
     HostInfo, LayoutMsg, PaneLayout, PanePlace, ScreenSize, ServerMsg, TabSummary,
 };
@@ -61,7 +61,7 @@ pub struct SessionState {
     /// Prompts waiting for their agent to be ready.
     prompts: PromptQueue,
     /// Which agent a foreground program name is (see `LaunchConfig::programs`).
-    agent_programs: BTreeMap<String, AgentKind>,
+    agent_programs: BTreeMap<String, AgentId>,
     /// Stamps agent state changes.
     clock: Arc<dyn Clock>,
 }
@@ -88,10 +88,7 @@ impl SessionState {
             next_pane: PaneId(1),
             agents: StateEngine::default(),
             prompts: PromptQueue::default(),
-            agent_programs: AgentKind::ALL
-                .into_iter()
-                .map(|kind| (kind.program().to_owned(), kind))
-                .collect(),
+            agent_programs: AgentRegistry::builtin().programs(),
             clock: Arc::new(SystemClock),
         }
     }

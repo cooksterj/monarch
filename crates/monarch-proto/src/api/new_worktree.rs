@@ -1,6 +1,6 @@
 //! `worktree.create`: make a git worktree and open a pane in it.
 
-use monarch_core::AgentKind;
+use monarch_core::AgentId;
 use serde::{Deserialize, Serialize};
 
 /// Asks the server to add a worktree for branch `name` to the repository
@@ -22,7 +22,7 @@ pub struct NewWorktree {
     pub base: Option<String>,
     /// The agent to start in the new tab; a shell when `None`.
     #[serde(default)]
-    pub agent: Option<AgentKind>,
+    pub agent: Option<AgentId>,
     /// `[projects].worktree_root` from the caller's config.
     #[serde(default)]
     pub root: Option<String>,
@@ -57,7 +57,7 @@ mod tests {
         let request = NewWorktree {
             dir: "/r".into(),
             name: "feat".into(),
-            agent: Some(AgentKind::Codex),
+            agent: Some(AgentId::new("codex")),
             prompt: Some("why?".into()),
             ..NewWorktree::default()
         };

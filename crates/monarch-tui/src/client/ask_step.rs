@@ -1,6 +1,6 @@
 //! What a key did in the ask composer.
 
-use monarch_core::{AgentKind, PaneId};
+use monarch_core::{AgentId, PaneId};
 
 /// The result of one key in the composer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,7 +28,7 @@ pub enum AskStep {
     /// the composer closes.
     Start {
         /// The agents to start, one pane each.
-        kinds: Vec<AgentKind>,
+        kinds: Vec<AgentId>,
         /// The whole prompt, quote included.
         text: String,
     },
@@ -37,7 +37,7 @@ pub enum AskStep {
     /// named from `words`.
     StartInWorktree {
         /// The agents to start, one worktree each.
-        kinds: Vec<AgentKind>,
+        kinds: Vec<AgentId>,
         /// The whole prompt, quote included.
         text: String,
         /// What the user wrote, without the quote: the branch's name

@@ -1,7 +1,7 @@
 //! Arguments for `monarch attach` (and a bare `monarch`).
 
 use clap::Args;
-use monarch_core::AgentKind;
+use monarch_core::AgentId;
 
 /// Which session to attach to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Args)]
@@ -12,7 +12,7 @@ pub struct AttachArgs {
     /// Start the new session with an agent pane (repeatable): `claude` or
     /// `codex`. Only for a session that isn't running yet.
     #[arg(long = "agent", value_name = "AGENT")]
-    pub agents: Vec<AgentKind>,
+    pub agents: Vec<AgentId>,
 }
 
 #[cfg(test)]

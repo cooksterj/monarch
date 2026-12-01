@@ -1,7 +1,7 @@
 //! Which agents need the user, most urgent first: what the inbox lists
 //! and `next-blocked` cycles through.
 
-use monarch_core::{AgentKind, AgentState, PaneId, UnixMillis};
+use monarch_core::{AgentId, AgentState, PaneId, UnixMillis};
 use monarch_proto::{AgentStatus, TabSummary};
 
 use super::AttachState;
@@ -106,8 +106,8 @@ impl AttachState {
 
     /// Which agent `pane` runs, if one has reported or Monarch launched it.
     #[must_use]
-    pub fn agent_kind(&self, pane: PaneId) -> Option<AgentKind> {
-        self.agent_status(pane).and_then(|s| s.agent)
+    pub fn agent_kind(&self, pane: PaneId) -> Option<AgentId> {
+        self.agent_status(pane).and_then(|s| s.agent.clone())
     }
 
     /// Whether an agent runs in `pane`: one Monarch knows by kind, or one
@@ -137,7 +137,7 @@ impl AttachState {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
     use monarch_proto::{AgentTiming, LayoutMsg, PaneSummary, ScreenSize, ServerMsg, TabSummary};
 
     use super::*;
@@ -176,7 +176,7 @@ mod tests {
             let status = AgentStatus {
                 state: *s,
                 activity: None,
-                agent: Some(AgentKind::Codex),
+                agent: Some(AgentId::new("codex")),
                 subagents: Vec::new(),
                 queued: Vec::new(),
             };

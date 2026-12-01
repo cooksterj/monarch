@@ -28,7 +28,7 @@ fn server_config(args: &ServerArgs, config: &Config) -> ServerConfig {
         .chain(
             args.agents
                 .iter()
-                .map(|kind| PaneSpec::agent(*kind, &config.agent(*kind))),
+                .map(|kind| PaneSpec::agent(kind.clone(), &config.agent(kind))),
         )
         .collect();
     let fresh = !panes.is_empty();
@@ -53,7 +53,7 @@ fn server_config(args: &ServerArgs, config: &Config) -> ServerConfig {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
 
     use super::*;
 
@@ -92,7 +92,7 @@ mod tests {
     fn agents_start_a_fresh_session_after_any_commands() {
         let args = ServerArgs {
             panes: vec!["htop".into()],
-            agents: vec![AgentKind::Claude],
+            agents: vec![AgentId::new("claude")],
             ..ServerArgs::default()
         };
         let server = server_config(&args, &Config::default());
@@ -108,7 +108,7 @@ mod tests {
         claude.command = "my-claude".into();
         claude.args = vec!["--model".into(), "opus".into()];
         let args = ServerArgs {
-            agents: vec![AgentKind::Claude],
+            agents: vec![AgentId::new("claude")],
             ..ServerArgs::default()
         };
         let server = server_config(&args, &config);

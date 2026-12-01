@@ -14,7 +14,7 @@ mod transitions;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 use monarch_proto::{AgentReport, AgentStatus, AgentTiming, StatusSource};
 
 /// Agent status per pane (panes never reported on are plain shells),
@@ -78,7 +78,7 @@ impl StateEngine {
             next.state = state;
         }
         // An agent that ended leaves a plain shell behind.
-        next.agent = (next.state != AgentState::Unknown).then_some(report.agent);
+        next.agent = (next.state != AgentState::Unknown).then(|| report.agent.clone());
         if next.agent.is_some() {
             self.hooked.insert(pane);
         } else {
@@ -98,7 +98,7 @@ impl StateEngine {
 
     /// Monarch started `kind` in `pane`: idle, labelled as that agent,
     /// until something reports on it.
-    pub fn launched(&mut self, pane: PaneId, kind: AgentKind) -> Option<AgentStatus> {
+    pub fn launched(&mut self, pane: PaneId, kind: AgentId) -> Option<AgentStatus> {
         let current = self.status(pane);
         let next = AgentStatus {
             state: AgentState::Idle,
@@ -160,7 +160,7 @@ impl StateEngine {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::AgentKind;
+    use monarch_core::AgentId;
 
     use super::*;
 
@@ -168,7 +168,7 @@ mod tests {
         AgentReport {
             state,
             activity: activity.map(Into::into),
-            ..AgentReport::new(PaneId(1), AgentKind::Claude)
+            ..AgentReport::new(PaneId(1), AgentId::new("claude"))
         }
     }
 
@@ -185,7 +185,7 @@ mod tests {
             Some(AgentStatus {
                 state: AgentState::Working,
                 activity: Some("Edit a.rs".into()),
-                agent: Some(AgentKind::Claude),
+                agent: Some(AgentId::new("claude")),
                 subagents: Vec::new(),
                 queued: Vec::new(),
             })
@@ -244,10 +244,10 @@ mod tests {
         let mut engine = StateEngine::default();
         let p = PaneId(1);
         assert_eq!(engine.source(p), StatusSource::None);
-        let idle = engine.launched(p, AgentKind::Codex).expect("changed");
+        let idle = engine.launched(p, AgentId::new("codex")).expect("changed");
         assert_eq!(
             (idle.state, idle.agent),
-            (AgentState::Idle, Some(AgentKind::Codex))
+            (AgentState::Idle, Some(AgentId::new("codex")))
         );
         assert_eq!(engine.source(p), StatusSource::Launch);
         engine.screen(p, AgentState::Working, None, false);
@@ -267,7 +267,7 @@ mod tests {
         let mut engine = StateEngine::default();
         let with_id = |id: &str| AgentReport {
             session_id: Some(id.into()),
-            ..AgentReport::unplaced(AgentKind::Codex)
+            ..AgentReport::unplaced(AgentId::new("codex"))
         };
         engine.report(PaneId(2), &with_id("a"));
         assert_eq!(engine.pane_for("a"), Some(PaneId(2)));

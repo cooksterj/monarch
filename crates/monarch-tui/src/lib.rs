@@ -20,7 +20,7 @@ pub use client::{
     Picker, PickerItem, PickerStep, PopupViews, ProjectPicker, ProjectStep, QuickAnswer, Quote,
     ReviewNote, ReviewState, ReviewStep, SelectEvent, SelectUnit, Selection, ServerLink,
     SessionEntry, SessionLister, SessionPicker, SessionStep, SharedFocus, WELCOME_STEP,
-    WHEEL_LINES, WORKTREE_CHOICES, WelcomeState, WindowTitle, WorktreeForm, WorktreeStep,
+    WHEEL_LINES, WelcomeState, WindowTitle, WorktreeForm, WorktreeStep, worktree_choices,
 };
 pub use error::TuiError;
 pub use host::{HostBackend, HostClipboard, HostModeMirror, HostProbe, HostReply, HostTerminal};

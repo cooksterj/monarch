@@ -40,7 +40,7 @@ impl ServerContext {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentKind, AgentState};
+    use monarch_core::{AgentId, AgentState};
     use monarch_proto::AgentReport;
 
     use super::*;
@@ -75,7 +75,7 @@ mod tests {
         let claude = showing_fixed_it(&ctx);
         let idle = AgentReport {
             state: Some(AgentState::Idle),
-            ..AgentReport::new(claude, AgentKind::Claude)
+            ..AgentReport::new(claude, AgentId::new("claude"))
         };
         ctx.lock().report_agent(&idle);
         let nothing = ctx.read_agent(claude).expect("pane");
@@ -87,7 +87,7 @@ mod tests {
         let done = AgentReport {
             state: Some(AgentState::Done),
             activity: Some("Fixed it.\n\nTwo tests added.".into()),
-            ..AgentReport::new(claude, AgentKind::Claude)
+            ..AgentReport::new(claude, AgentId::new("claude"))
         };
         ctx.lock().report_agent(&done);
         let said = ctx.read_agent(claude).expect("pane");

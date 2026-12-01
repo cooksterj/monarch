@@ -1,6 +1,6 @@
 //! Messages from an attached client to the server.
 
-use monarch_core::{Action, AgentKind, Direction, PaneId};
+use monarch_core::{Action, AgentId, Direction, PaneId};
 use serde::{Deserialize, Serialize};
 
 use super::{HostInfo, SelectShape};
@@ -130,7 +130,7 @@ pub enum ClientMsg {
     /// Start this agent in a new tab, in the focused pane's directory (as
     /// `prefix c` starts a shell). The tab reaches every client through
     /// the layout.
-    LaunchAgent(AgentKind),
+    LaunchAgent(AgentId),
     /// Type `text` into `pane`'s agent and press Enter once it is at its
     /// prompt: at once if it is, else when it finishes its turn or you
     /// answer it (prompts for one agent go one per turn, oldest first).
@@ -145,7 +145,7 @@ pub enum ClientMsg {
     /// running suits). They reach every client through the layout.
     LaunchWithPrompt {
         /// The agents, one pane each.
-        kinds: Vec<AgentKind>,
+        kinds: Vec<AgentId>,
         /// What each is asked first.
         prompt: String,
     },
@@ -265,11 +265,14 @@ mod tests {
 
     #[test]
     fn launches_survive_the_attach_encoding() {
-        let msg = ClientMsg::LaunchAgent(AgentKind::Codex);
+        let msg = ClientMsg::LaunchAgent(AgentId::new("codex"));
         let bytes = postcard::to_allocvec(&msg).expect("encode");
         assert_eq!(postcard::from_bytes::<ClientMsg>(&bytes).ok(), Some(msg));
         let msg = ClientMsg::LaunchWithPrompt {
-            kinds: AgentKind::ALL.to_vec(),
+            kinds: monarch_core::AgentRegistry::builtin()
+                .ids()
+                .cloned()
+                .collect(),
             prompt: "why?".into(),
         };
         let bytes = postcard::to_allocvec(&msg).expect("encode");

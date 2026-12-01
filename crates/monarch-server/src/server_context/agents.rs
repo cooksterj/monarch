@@ -1,7 +1,7 @@
 //! Starting agents for the ask composer: new panes beside the focused
 //! one, each given the ask as its first message.
 
-use monarch_core::{AgentKind, PaneId, SplitAxis};
+use monarch_core::{AgentId, PaneId, SplitAxis};
 
 use super::ServerContext;
 use crate::{Placement, ServerError};
@@ -15,7 +15,7 @@ impl ServerContext {
     /// A PTY or program could not be started.
     pub fn spawn_agents_with_prompt(
         &self,
-        kinds: &[AgentKind],
+        kinds: &[AgentId],
         prompt: &str,
     ) -> Result<Vec<PaneId>, ServerError> {
         let mut started = Vec::new();
@@ -25,7 +25,7 @@ impl ServerContext {
             } else {
                 SplitAxis::Rows
             };
-            let spec = self.agent_spec(*kind).with_prompt(prompt);
+            let spec = self.agent_spec(kind).with_prompt(prompt);
             started.push(self.spawn(&spec, None, Placement::Split(axis))?);
         }
         Ok(started)
