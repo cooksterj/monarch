@@ -32,24 +32,20 @@ publishing stays off (`git_only`) until the user decides otherwise.
 - [x] **File viewer** (`prefix f`, `monarch view`): tree-sitter highlighting, `/` search, sideways
   scroll, open at a selected `path:line`, `V` select and ask, `e` edits at the line; review diffs
   highlighted the same way.
+- [x] **Ask from a selection** (`prefix e`, the right-click menu; `a` in copy mode, review and the
+  file viewer): a prompt quoting the selection's `path:lines`, sent to an agent at its prompt,
+  queued for a busy one, or starting new agents (`^t`: each in a new worktree).
 - [x] **Sub-agents** (slices 1–2): Claude Code and Codex sub-agent rows in the sidebar, named by
   their task, blocking their parent when they ask.
 
 ## Next up
 
-1. **Ask from a selection** (`prefix e`; `a` in copy mode, review and the file viewer): select
-   code, write a prompt, pick an agent. The prompt carries the selection's `path:lines`. Done: sends
-   to an agent at its prompt, queues for a busy or blocked one and sends when it is ready, starts
-   new agents beside the pane with the prompt; the sidebar counts a queue (`+2`) and the agent info
-   lists it, `1`–`9` dropping one; `^t` starts new agents each in a new worktree instead; a screen
-   selection found in one place in the pane's checkout (`git grep`) is quoted as that file's
-   `path:lines`. Next slice: a right-click "ask" (opening the menu clears the selection today).
-2. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
-3. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
+1. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
+2. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").
-4. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
+3. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
    full-screen pane.
-5. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
+4. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
    with the base branch, toggled with the uncommitted one (landing, overlap and best-of-N build on
    it); word diff inside paired changed lines; refresh when an agent's turn ends, plus a "this
    turn" view; staged/unstaged split with stage, unstage and revert per hunk; then horizontal
@@ -57,16 +53,16 @@ publishing stays off (`git_only`) until the user decides otherwise.
 
 Then the differentiators, in order (why: [decisions](decisions.md#product)):
 
-6. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
+5. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
    check command, opens a PR with `gh`, then removes the worktree and its branch.
-7. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
+6. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
    touch the same files or hunks.
-8. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
+7. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
    with the same prompt; review compares the finished diffs side by side and lands the one you pick.
-9. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
+8. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
    commands run, outcome), summarised on reattach and readable with `monarch agent log`.
-10. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
-11. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
+9. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
+10. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
    results.
 
 Considered, not committed: approval rules answered from the inbox ("always allow `cargo test`

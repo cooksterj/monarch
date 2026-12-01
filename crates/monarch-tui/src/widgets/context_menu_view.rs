@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn opens_beside_the_pointer() {
-        let menu = ContextMenu::new(&Keymap::default(), 1, 0);
+        let menu = ContextMenu::new(&Keymap::default(), 1, 0, false);
         insta::assert_snapshot!(draw(&menu, 30, 11), @r#"
 
         ╭─────────────────────╮
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn stays_on_screen_and_maps_clicks_to_rows() {
-        let menu = ContextMenu::new(&Keymap::default(), 38, 18);
+        let menu = ContextMenu::new(&Keymap::default(), 38, 18, true);
         let view = ContextMenuView {
             menu: &menu,
             chrome: Chrome::default(),
