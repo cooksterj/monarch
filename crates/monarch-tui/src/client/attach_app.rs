@@ -198,11 +198,7 @@ impl AttachApp {
             ClientEvent::InputClosed => return Some(AttachOutcome::Detached),
             ClientEvent::Prefix(pending) => self.on_prefix(pending),
             ClientEvent::Select(gesture) => self.on_select(gesture),
-            ClientEvent::Menu {
-                col,
-                row,
-                refocused,
-            } => self.open_menu(col, row, refocused),
+            ClientEvent::Menu { col, row } => self.open_menu(col, row),
             ClientEvent::Typed => self.on_typed(),
             ClientEvent::SidebarScroll(lines) => self.scroll_sidebar(lines),
             ClientEvent::SidebarWidth(cols) => self.resize_sidebar(cols),

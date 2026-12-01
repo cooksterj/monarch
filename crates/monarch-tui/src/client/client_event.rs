@@ -28,8 +28,6 @@ pub enum ClientEvent {
         col: u16,
         /// Host row.
         row: u16,
-        /// The click focused another pane, away from any selection.
-        refocused: bool,
     },
     /// The wheel turned over the sidebar: scroll it by this many lines
     /// (negative is up).

@@ -1,6 +1,5 @@
 //! The right-click menu: a short list of pane and tab commands opened at
-//! the pointer (led by "ask" when text is selected), chosen with a click
-//! or the keyboard.
+//! the pointer, chosen with a click or the keyboard.
 
 use monarch_core::{Action, Keymap, SplitAxis};
 
@@ -29,14 +28,11 @@ pub struct ContextMenu {
 }
 
 impl ContextMenu {
-    /// The menu at host cell (`col`, `row`), each row showing its key;
-    /// first offering to ask an agent about the selection when `ask`.
+    /// The menu at host cell (`col`, `row`), each row showing its key.
     #[must_use]
-    pub fn new(keymap: &Keymap, col: u16, row: u16, ask: bool) -> Self {
-        let lead = ask.then_some(Action::Ask);
-        let items = lead
+    pub fn new(keymap: &Keymap, col: u16, row: u16) -> Self {
+        let items = ACTIONS
             .into_iter()
-            .chain(ACTIONS)
             .map(|a| {
                 let key = keymap.key_for(a).map(|k| k.to_string());
                 PickerItem::for_action(a, key.unwrap_or_default())
@@ -119,7 +115,7 @@ mod tests {
 
     #[test]
     fn rows_show_their_keys_and_the_keyboard_moves_and_runs() {
-        let mut menu = ContextMenu::new(&Keymap::default(), 10, 4, false);
+        let mut menu = ContextMenu::new(&Keymap::default(), 10, 4);
         assert_eq!(menu.at(), (10, 4));
         assert_eq!(menu.items()[0].label, "split right");
         assert_eq!(menu.items()[2].detail, Key::Char('z').to_string());
@@ -133,18 +129,8 @@ mod tests {
     }
 
     #[test]
-    fn a_selection_leads_with_ask() {
-        let mut menu = ContextMenu::new(&Keymap::default(), 0, 0, true);
-        assert_eq!(menu.items().len(), ACTIONS.len() + 1);
-        assert_eq!(menu.items()[0].label, "ask agent");
-        assert_eq!(menu.items()[0].detail, Key::Char('e').to_string());
-        assert_eq!(menu.key(OverlayKey::Enter), PickerStep::Run(Action::Ask));
-        assert_eq!(menu.click(Some(1)), PickerStep::Run(ACTIONS[0]));
-    }
-
-    #[test]
     fn clicks_run_a_row_or_close() {
-        let mut menu = ContextMenu::new(&Keymap::default(), 0, 0, false);
+        let mut menu = ContextMenu::new(&Keymap::default(), 0, 0);
         assert_eq!(menu.click(Some(3)), PickerStep::Run(Action::ClosePane));
         assert_eq!(menu.click(None), PickerStep::Close);
         assert_eq!(menu.click(Some(99)), PickerStep::Close);

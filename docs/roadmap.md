@@ -32,9 +32,9 @@ publishing stays off (`git_only`) until the user decides otherwise.
 - [x] **File viewer** (`prefix f`, `monarch view`): tree-sitter highlighting, `/` search, sideways
   scroll, open at a selected `path:line`, `V` select and ask, `e` edits at the line; review diffs
   highlighted the same way.
-- [x] **Ask from a selection** (`prefix e`, the right-click menu; `a` in copy mode, review and the
-  file viewer): a prompt quoting the selection's `path:lines`, sent to an agent at its prompt,
-  queued for a busy one, or starting new agents (`^t`: each in a new worktree).
+- [x] **Ask from a selection** (`prefix e`; `a` in copy mode, review and the file viewer): a prompt
+  quoting the selection's `path:lines`, sent to an agent at its prompt, queued for a busy one, or
+  starting new agents (`^t`: each in a new worktree). No right-click ask (user's call, 2026-11-30).
 - [x] **Sub-agents** (slices 1–2): Claude Code and Codex sub-agent rows in the sidebar, named by
   their task, blocking their parent when they ask.
 
