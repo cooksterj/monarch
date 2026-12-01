@@ -68,7 +68,7 @@ impl AttachApp {
     fn paint(&mut self) -> Result<(), TuiError> {
         let groups = self.sidebar_rows();
         self.follow_focus(&groups);
-        let (tabs, active_tab) = self.state.tab_labels();
+        let (tabs, active_tab) = self.status_tabs();
         let copy = self.copy_view();
         let notice = self.notice.as_ref().map(|(text, _)| text.as_str());
         let chrome = Chrome::new(self.glyphs.theme());
@@ -79,6 +79,7 @@ impl AttachApp {
             status: StatusLine {
                 tabs: &tabs,
                 active_tab,
+                attention: &self.attention_badge(),
                 pending: self.prefix_pending,
                 message: notice.or(copy.as_ref().map(|c| c.status.as_str())),
                 mouse: MouseOwner::new(self.mirror.captures_mouse()),
@@ -149,6 +150,7 @@ fn session_status(opts: &AttachOptions) -> StatusLine<'_> {
         session: &opts.session,
         tabs: &[],
         active_tab: 0,
+        attention: &[],
         prefix: &opts.prefix_label,
         detach: opts.keymap.key_for(Action::Detach),
         pending: false,

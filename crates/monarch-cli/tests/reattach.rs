@@ -101,13 +101,15 @@ impl Client {
     /// The frame this client would draw.
     fn frame(&self) -> Buffer {
         let mut term = Terminal::new(TestBackend::new(HOST.cols, HOST.rows)).expect("terminal");
-        let (tabs, active_tab) = self.state.tab_labels();
+        let (labels, active_tab) = self.state.tab_labels();
+        let tabs: Vec<_> = labels.into_iter().map(monarch_tui::TabLabel::new).collect();
         let view = AttachView {
             state: &self.state,
             status: StatusLine {
                 session: "reattach",
                 tabs: &tabs,
                 active_tab,
+                attention: &[],
                 prefix: "ctrl+b",
                 detach: None,
                 pending: false,
