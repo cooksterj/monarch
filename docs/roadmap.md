@@ -52,9 +52,14 @@ publishing stays off (`git_only`) until the user decides otherwise.
 2. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
 3. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").
-4. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
+4. **Background work isn't "done"**: Claude Code backgrounds some commands (it refuses a
+   foreground `sleep`) and ends its turn, so its Stop hook shows ✓ while `N shell still running`
+   is on its screen and it will resume when they finish. Show a distinct "waiting on background
+   work" look instead: after a Stop, read the screen's running-shell count (a manifest capture, as
+   sub-agent slice 3), and keep it out of the inbox until the shells end.
+5. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
    full-screen pane.
-5. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
+6. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
    with the base branch, toggled with the uncommitted one (landing, overlap and best-of-N build on
    it); word diff inside paired changed lines; refresh when an agent's turn ends, plus a "this
    turn" view; staged/unstaged split with stage, unstage and revert per hunk; then horizontal
@@ -62,16 +67,16 @@ publishing stays off (`git_only`) until the user decides otherwise.
 
 Then the differentiators, in order (why: [decisions](decisions.md#product)):
 
-6. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
+7. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
    check command, opens a PR with `gh`, then removes the worktree and its branch.
-7. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
+8. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
    touch the same files or hunks.
-8. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
+9. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
    with the same prompt; review compares the finished diffs side by side and lands the one you pick.
-9. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
+10. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
    commands run, outcome), summarised on reattach and readable with `monarch agent log`.
-10. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
-11. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
+11. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
+12. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
    results.
 
 Considered, not committed: approval rules answered from the inbox ("always allow `cargo test`
