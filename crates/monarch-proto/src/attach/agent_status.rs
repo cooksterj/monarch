@@ -1,6 +1,6 @@
 //! What an agent in a pane is doing, as clients show it.
 
-use monarch_core::{AgentKind, AgentState};
+use monarch_core::{AgentId, AgentState};
 use serde::{Deserialize, Serialize};
 
 use crate::SubagentStatus;
@@ -16,7 +16,7 @@ pub struct AgentStatus {
     pub activity: Option<String>,
     /// Which agent it is, once it has reported or Monarch launched it;
     /// panes are labelled by it.
-    pub agent: Option<AgentKind>,
+    pub agent: Option<AgentId>,
     /// The sub-agents inside it, oldest first; the sidebar lists them
     /// under its row.
     #[serde(default)]

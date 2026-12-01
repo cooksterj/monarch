@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use monarch_core::{Action, AgentConfig, AgentKind, SESSION_ID};
+use monarch_core::{Action, AgentConfig, AgentId, AgentRegistry, SESSION_ID};
 
 use super::{LaunchStep, Picker, PickerItem, PickerStep};
 use crate::OverlayKey;
@@ -24,8 +24,8 @@ impl LaunchPicker {
     /// naming no command shows the built-in).
     #[must_use]
     pub fn new(agents: &BTreeMap<String, AgentConfig>) -> Self {
-        let items = AgentKind::ALL
-            .into_iter()
+        let items = AgentRegistry::builtin()
+            .ids()
             .map(|kind| item(kind, &configured(agents, kind)))
             .collect();
         Self {
@@ -47,7 +47,7 @@ impl LaunchPicker {
             PickerStep::Run(_) => self
                 .picker
                 .selected_index()
-                .and_then(|i| AgentKind::ALL.get(i).copied())
+                .and_then(|i| AgentRegistry::builtin().ids().nth(i).cloned())
                 .map_or(LaunchStep::Open, LaunchStep::Launch),
             PickerStep::Open | PickerStep::Answer(..) => LaunchStep::Open,
         }
@@ -55,16 +55,16 @@ impl LaunchPicker {
 }
 
 /// The config for `kind`, as `Config::agent` resolves it.
-fn configured(agents: &BTreeMap<String, AgentConfig>, kind: AgentKind) -> AgentConfig {
+fn configured(agents: &BTreeMap<String, AgentConfig>, kind: &AgentId) -> AgentConfig {
     agents
-        .get(kind.name())
+        .get(kind.as_str())
         .filter(|agent| !agent.command.trim().is_empty())
         .cloned()
-        .unwrap_or_else(|| AgentConfig::for_kind(kind))
+        .unwrap_or_else(|| AgentConfig::for_agent(kind))
 }
 
 /// A row: the agent's icon and name, with its command line at the right.
-fn item(kind: AgentKind, config: &AgentConfig) -> PickerItem {
+fn item(kind: &AgentId, config: &AgentConfig) -> PickerItem {
     PickerItem {
         label: format!("{} {}", kind.icon(), kind.display_name()),
         detail: command_line(config),
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn the_session_id_and_its_flag_are_left_out_of_the_command_line() {
-        let mut config = AgentConfig::for_kind(AgentKind::Claude);
+        let mut config = AgentConfig::for_agent(&AgentId::new("claude"));
         config.args = vec![
             "--model".into(),
             "opus".into(),
@@ -144,12 +144,12 @@ mod tests {
         assert_eq!(p.key(OverlayKey::Down), LaunchStep::Open);
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentKind::Codex)
+            LaunchStep::Launch(AgentId::new("codex"))
         );
         let mut p = LaunchPicker::new(&AgentConfig::builtin());
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentKind::Claude)
+            LaunchStep::Launch(AgentId::new("claude"))
         );
         assert_eq!(p.key(OverlayKey::Esc), LaunchStep::Close);
     }
@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(rows(&p).len(), 1, "only Codex has an x");
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentKind::Codex)
+            LaunchStep::Launch(AgentId::new("codex"))
         );
         let mut p = LaunchPicker::new(&AgentConfig::builtin());
         for c in "zz".chars() {

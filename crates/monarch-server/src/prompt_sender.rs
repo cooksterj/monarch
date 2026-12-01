@@ -44,7 +44,7 @@ impl PromptSender {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentKind, AgentState};
+    use monarch_core::{AgentId, AgentState};
     use monarch_proto::AgentReport;
 
     use super::*;
@@ -57,7 +57,7 @@ mod tests {
         let pane = ctx.insert_for_test(PaneSpec::shell_command("sh"), FakePane::shell());
         let working = AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(pane, AgentKind::Claude)
+            ..AgentReport::new(pane, AgentId::new("claude"))
         };
         ctx.lock().report_agent(&working);
         assert_eq!(ctx.lock().queue_prompt(pane, "why?".into()), Some(0));

@@ -23,7 +23,7 @@ monarch-tui ◄── attach stream (postcard frames) ──► monarch-server (
 
 | Crate | Owns |
 |---|---|
-| `monarch-core` | Ids, `AgentState`, `AgentKind`, `Action`, split tree and tabs, config, keymap and presets, themes, `Clock`. No IO. |
+| `monarch-core` | Ids, `AgentState`, `AgentId` and the agent registry (`agents/*.toml`), `Action`, split tree and tabs, config, keymap and presets, themes, `Clock`. No IO. |
 | `monarch-proto` | Attach messages (`ClientMsg`/`ServerMsg`, `Hello::WIRE`), JSON API types, `FrameCodec`. |
 | `monarch-term` | The `Engine` trait, `AlacrittyEngine`, `OscTap`, selection and search. |
 | `monarch-detect` | Herdr-compatible manifest loader and evaluator, the vendored manifests, `OscSignal`. |

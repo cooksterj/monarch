@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use monarch_core::AgentKind;
+use monarch_core::AgentId;
 
 /// How long a freshly started server gets to open its socket.
 const START_TIMEOUT: Duration = Duration::from_secs(3);
@@ -19,7 +19,7 @@ const POLL: Duration = Duration::from_millis(20);
 pub(crate) fn ensure_server(
     session: &str,
     socket: &Path,
-    agents: &[AgentKind],
+    agents: &[AgentId],
 ) -> anyhow::Result<()> {
     if UnixStream::connect(socket).is_ok() {
         anyhow::ensure!(
@@ -34,7 +34,7 @@ pub(crate) fn ensure_server(
     let exe = std::env::current_exe().context("locating the monarch binary")?;
     let mut server = Command::new(exe)
         .args(["server", "--daemon", "--session", session])
-        .args(agents.iter().flat_map(|kind| ["--agent", kind.name()]))
+        .args(agents.iter().flat_map(|kind| ["--agent", kind.as_str()]))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log)
@@ -89,7 +89,7 @@ mod tests {
         let path = dir.path().join("s.sock");
         let _listener = UnixListener::bind(&path).expect("bind");
         ensure_server("s", &path, &[]).expect("plain attach is fine");
-        let err = ensure_server("s", &path, &[AgentKind::Claude]).expect_err("refused");
+        let err = ensure_server("s", &path, &[AgentId::new("claude")]).expect_err("refused");
         assert!(err.to_string().contains("already running"), "{err}");
     }
 }

@@ -290,7 +290,7 @@ mod tests {
             status: AgentStatus {
                 state: AgentState::Blocked,
                 activity: Some("Allow Bash?".into()),
-                agent: Some(monarch_core::AgentKind::Claude),
+                agent: Some(monarch_core::AgentId::new("claude")),
                 subagents: Vec::new(),
                 queued: Vec::new(),
             },

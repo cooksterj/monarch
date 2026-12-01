@@ -98,10 +98,10 @@ impl HookCommand {
 
     /// The agent whose hook this is.
     #[must_use]
-    pub fn agent(self) -> monarch_core::AgentKind {
+    pub fn agent(self) -> monarch_core::AgentId {
         match self {
-            Self::Claude => monarch_core::AgentKind::Claude,
-            Self::Codex => monarch_core::AgentKind::Codex,
+            Self::Claude => monarch_core::AgentId::new("claude"),
+            Self::Codex => monarch_core::AgentId::new("codex"),
         }
     }
 }
@@ -123,7 +123,7 @@ mod tests {
         ));
         let codex = Cli::try_parse_from(["monarch", "hook", "codex"]).expect("parses");
         assert!(
-            matches!(codex.command, Some(Command::Hook(c)) if c.agent() == monarch_core::AgentKind::Codex)
+            matches!(codex.command, Some(Command::Hook(c)) if c.agent() == monarch_core::AgentId::new("codex"))
         );
         assert!(Cli::try_parse_from(["monarch", "hook", "gemini"]).is_err());
     }

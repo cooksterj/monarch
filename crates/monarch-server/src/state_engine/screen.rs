@@ -7,7 +7,7 @@
 //! Done (it needs attention) until the user sees or answers it, and one
 //! ending in front of the user is Finished.
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 use monarch_proto::AgentStatus;
 
 use super::StateEngine;
@@ -20,7 +20,7 @@ impl StateEngine {
         &mut self,
         pane: PaneId,
         state: AgentState,
-        agent: Option<AgentKind>,
+        agent: Option<AgentId>,
         focused: bool,
     ) -> Option<AgentStatus> {
         if self.hooked.contains(&pane) {
@@ -38,7 +38,7 @@ impl StateEngine {
             activity: (state == current.state)
                 .then(|| current.activity.clone())
                 .flatten(),
-            agent: agent.or(current.agent),
+            agent: agent.or_else(|| current.agent.clone()),
             subagents: Vec::new(),
             queued: Vec::new(),
         };
@@ -96,14 +96,14 @@ mod tests {
     #[test]
     fn answering_a_screen_prompt_leaves_the_agent_idle() {
         let mut engine = StateEngine::default();
-        let codex = Some(AgentKind::Codex);
-        let blocked = engine.screen(P, AgentState::Blocked, codex, false);
+        let codex = Some(AgentId::new("codex"));
+        let blocked = engine.screen(P, AgentState::Blocked, codex.clone(), false);
         assert_eq!(
             blocked.map(|s| (s.state, s.agent)),
-            Some((AgentState::Blocked, codex))
+            Some((AgentState::Blocked, codex.clone()))
         );
         let idle = engine.answered(P).expect("changed");
-        assert_eq!((idle.state, idle.agent), (AgentState::Idle, codex));
+        assert_eq!((idle.state, idle.agent), (AgentState::Idle, codex.clone()));
         engine.screen(P, AgentState::Blocked, None, false);
         assert_eq!(engine.status(P).agent, codex, "kind kept");
         let gone = engine.screen_gone(P).expect("changed");
@@ -116,7 +116,7 @@ mod tests {
         let mut engine = StateEngine::default();
         let report = AgentReport {
             state: Some(AgentState::Working),
-            ..AgentReport::new(P, AgentKind::Claude)
+            ..AgentReport::new(P, AgentId::new("claude"))
         };
         engine.report(P, &report);
         assert_eq!(engine.screen(P, AgentState::Blocked, None, false), None);

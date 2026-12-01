@@ -1,0 +1,11 @@
+# Claude Code. Monarch picks the session id at launch, so the pane can
+# resume that exact conversation after a restart.
+id = "claude"
+name = "Claude Code"
+icon = "✻"
+
+[launch]
+command = "claude"
+args = ["--session-id", "{session_id}"]
+resume_args = ["--resume", "{session_id}"]
+quick_answers = { y = "1", n = "\u001b" }

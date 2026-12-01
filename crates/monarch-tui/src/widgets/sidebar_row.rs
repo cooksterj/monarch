@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 
 use super::{GlyphLook, SubagentRow};
 
@@ -17,7 +17,7 @@ pub struct SidebarRow {
     /// plain shell).
     pub state: AgentState,
     /// The agent it runs, whose icon follows the state glyph.
-    pub agent: Option<AgentKind>,
+    pub agent: Option<AgentId>,
     /// How its glyph looks this frame (animated, coloured); `None` draws
     /// the state's plain glyph.
     pub look: Option<GlyphLook>,

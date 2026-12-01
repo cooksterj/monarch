@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
-use monarch_core::{Action, AgentKind, ClientId, PaneId};
+use monarch_core::{Action, AgentId, ClientId, PaneId};
 use monarch_proto::{ClientMsg, FrameCodec, ServerMsg};
 use monarch_term::ScrollRequest;
 use tokio::net::UnixStream;
@@ -101,7 +101,7 @@ fn handle(ctx: &Arc<ServerContext>, id: ClientId, msg: ClientMsg) -> bool {
         ClientMsg::RemoveWorktree(path) => worktree::remove(ctx, id, path),
         ClientMsg::Send { pane, text, enter } => review::send(ctx, pane, text, enter),
         ClientMsg::Explain(pane) => explain::request(ctx, id, pane),
-        ClientMsg::LaunchAgent(kind) => launch_agent(ctx, kind),
+        ClientMsg::LaunchAgent(kind) => launch_agent(ctx, &kind),
         ClientMsg::SendWhenReady { pane, text } => {
             ctx.lock().queue_prompt(pane, text);
         }
@@ -175,7 +175,7 @@ fn saw_new_focus(state: &mut SessionState, before: Option<PaneId>) {
 
 /// Starts `kind` in a new tab, shown at once (as `Action::NewTab` starts
 /// a shell).
-fn launch_agent(ctx: &ServerContext, kind: AgentKind) {
+fn launch_agent(ctx: &ServerContext, kind: &AgentId) {
     if let Err(e) = ctx.spawn_agent_at(kind, Placement::Tab { activate: true }) {
         eprintln!("monarch: {e}");
     }

@@ -153,7 +153,7 @@ fn report(ctx: &ServerContext, report: &AgentReport) -> Result<Value, RpcError> 
     let Some(pane) = ctx.lock().report_agent(report) else {
         let message = match report.pane {
             Some(pane) => return Err(no_such_pane(&pane.to_string())),
-            None => format!("no {} pane here for this report", report.agent.name()),
+            None => format!("no {} pane here for this report", report.agent),
         };
         return Err(RpcError::new(RpcError::NO_SUCH_PANE, message));
     };
@@ -173,7 +173,7 @@ fn params<T: DeserializeOwned>(value: Value) -> Result<T, RpcError> {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentConfig, AgentKind, AgentState, PaneId};
+    use monarch_core::{AgentConfig, AgentId, AgentState, PaneId};
 
     use super::*;
     use crate::PaneSpec;
@@ -189,7 +189,7 @@ mod tests {
         let pane = ctx.insert_for_test(PaneSpec::shell_command("sh"), FakePane::shell());
         let report = AgentReport {
             state: Some(AgentState::Blocked),
-            ..AgentReport::new(pane, AgentKind::Claude)
+            ..AgentReport::new(pane, AgentId::new("claude"))
         };
         let line =
             serde_json::to_string(&Request::new(7, AgentReport::METHOD, &report).expect("request"))
@@ -203,13 +203,16 @@ mod tests {
     fn agent_read_answers_with_the_last_message_or_refuses_the_pane() {
         let ctx = context();
         let pane = ctx.insert_for_test(
-            PaneSpec::agent(AgentKind::Claude, &AgentConfig::for_kind(AgentKind::Claude)),
+            PaneSpec::agent(
+                AgentId::new("claude"),
+                &AgentConfig::for_agent(&AgentId::new("claude")),
+            ),
             FakePane::shell(),
         );
         let done = AgentReport {
             state: Some(AgentState::Done),
             activity: Some("All green.".into()),
-            ..AgentReport::new(pane, AgentKind::Claude)
+            ..AgentReport::new(pane, AgentId::new("claude"))
         };
         let report = Request::new(1, AgentReport::METHOD, &done).expect("request");
         ApiConnection::answer(&ctx, &serde_json::to_string(&report).expect("json"));
@@ -229,14 +232,17 @@ mod tests {
     fn agent_panes_remember_the_reported_session() {
         let ctx = context();
         let codex = ctx.insert_for_test(
-            PaneSpec::agent(AgentKind::Codex, &AgentConfig::for_kind(AgentKind::Codex)),
+            PaneSpec::agent(
+                AgentId::new("codex"),
+                &AgentConfig::for_agent(&AgentId::new("codex")),
+            ),
             FakePane::shell(),
         );
         let shell = ctx.insert_for_test(PaneSpec::shell_command("sh"), FakePane::shell());
         for pane in [codex, shell] {
             let report = AgentReport {
                 session_id: Some("019a-thread".into()),
-                ..AgentReport::new(pane, AgentKind::Codex)
+                ..AgentReport::new(pane, AgentId::new("codex"))
             };
             let request = Request::new(1, AgentReport::METHOD, &report).expect("request");
             ApiConnection::answer(&ctx, &serde_json::to_string(&request).expect("json"));
@@ -291,7 +297,7 @@ mod tests {
     #[test]
     fn bad_requests_get_errors() {
         let ctx = context();
-        let report = AgentReport::new(PaneId(42), AgentKind::Claude);
+        let report = AgentReport::new(PaneId(42), AgentId::new("claude"));
         let missing = Request::new(1, AgentReport::METHOD, &report).expect("request");
         let line = serde_json::to_string(&missing).expect("json");
         assert_eq!(

@@ -45,7 +45,7 @@ impl PersistedPane {
     pub fn restore(&self, launch: &LaunchConfig) -> PaneSpec {
         let (argv, agent) = match &self.agent {
             Some(agent) if launch.resume_agents => {
-                let (argv, agent) = agent.restore(&launch.agent(agent.kind));
+                let (argv, agent) = agent.restore(&launch.agent(&agent.kind));
                 (argv, Some(agent))
             }
             Some(_) => (Vec::new(), None),
@@ -66,7 +66,7 @@ impl PersistedPane {
         if let Some(agent) = &self.agent {
             text.push_str("; ");
             if launch.resume_agents {
-                text.push_str(&agent.resume_note(&launch.agent(agent.kind)));
+                text.push_str(&agent.resume_note(&launch.agent(&agent.kind)));
             } else {
                 text.push_str("it was running ");
                 text.push_str(agent.kind.display_name());
@@ -99,7 +99,7 @@ impl PersistedPane {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentConfig, AgentKind};
+    use monarch_core::{AgentConfig, AgentId};
 
     use super::*;
 
@@ -108,7 +108,10 @@ mod tests {
     }
 
     fn claude_pane() -> (PersistedPane, String) {
-        let spec = PaneSpec::agent(AgentKind::Claude, &AgentConfig::for_kind(AgentKind::Claude));
+        let spec = PaneSpec::agent(
+            AgentId::new("claude"),
+            &AgentConfig::for_agent(&AgentId::new("claude")),
+        );
         let id = spec
             .agent
             .as_ref()
@@ -119,8 +122,9 @@ mod tests {
 
     #[test]
     fn an_agents_first_prompt_is_never_sent_again_on_restore() {
-        let config = AgentConfig::for_kind(AgentKind::Claude);
-        let spec = PaneSpec::agent(AgentKind::Claude, &config).with_prompt("why does it panic?");
+        let config = AgentConfig::for_agent(&AgentId::new("claude"));
+        let spec =
+            PaneSpec::agent(AgentId::new("claude"), &config).with_prompt("why does it panic?");
         assert_eq!(
             spec.argv.last().map(String::as_str),
             Some("why does it panic?"),
@@ -170,7 +174,10 @@ mod tests {
     fn an_agent_resumes_with_the_configured_command() {
         let (pane, id) = claude_pane();
         let mut launch = launch();
-        let claude = launch.agents.get_mut(&AgentKind::Claude).expect("claude");
+        let claude = launch
+            .agents
+            .get_mut(&AgentId::new("claude"))
+            .expect("claude");
         claude.command = "my-claude".into();
         claude.resume_args = vec!["-r".into(), "{session_id}".into()];
         assert_eq!(pane.restore(&launch).argv, ["my-claude", "-r", id.as_str()]);

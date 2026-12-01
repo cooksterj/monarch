@@ -4,7 +4,7 @@
 
 mod builtin;
 
-use crate::{AgentKind, Rgb, SyntaxToken};
+use crate::{AgentId, Rgb, SyntaxToken};
 
 /// The colours Monarch draws its chrome, agent states and diffs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,10 +134,11 @@ impl Theme {
 
     /// The colour of `agent`'s icon.
     #[must_use]
-    pub fn agent(&self, agent: AgentKind) -> Rgb {
-        match agent {
-            AgentKind::Claude => self.claude,
-            AgentKind::Codex => self.codex,
+    pub fn agent(&self, agent: &AgentId) -> Option<Rgb> {
+        match agent.as_str() {
+            "claude" => Some(self.claude),
+            "codex" => Some(self.codex),
+            _ => None,
         }
     }
 
@@ -241,8 +242,9 @@ mod tests {
     #[test]
     fn agents_take_their_own_icon_colours() {
         let theme = Theme::dark();
-        assert_eq!(theme.agent(AgentKind::Claude), theme.claude);
-        assert_eq!(theme.agent(AgentKind::Codex), theme.codex);
+        assert_eq!(theme.agent(&AgentId::new("claude")), Some(theme.claude));
+        assert_eq!(theme.agent(&AgentId::new("codex")), Some(theme.codex));
+        assert_eq!(theme.agent(&AgentId::new("aider")), None, "the text's own");
         assert_ne!(theme.claude, theme.codex);
         for name in Theme::names() {
             let t = Theme::named(name).expect(name);

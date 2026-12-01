@@ -87,6 +87,13 @@ already says. Dates are when the decision was made.
   agents are detected on day one. Upstream risks found while writing fixtures are kept, not
   patched: Qwen's composer rule expects a line starting with `>`; Muse's and Hermes's working rules
   outrank their approval rules.
+- **Agents are data in a registry, not an enum** (2026-11-30, user's ask: work for many agents, not
+  just Claude Code and Codex). Each agent is a TOML definition bundled into the binary
+  (`monarch-core/agents/<id>.toml`: name, icon, launch, resume, quick answers) and named by an
+  `AgentId` string; `[agents.<id>]` in the user's config layers on top. An enum needed code for
+  every agent; data lets one ship as a file and lets users add their own. The definitions sit
+  beside, not inside, the vendored manifests, which stay unmodified; one names its manifest by id.
+  The server owns the registry (it launches, resumes and detects) and will send clients the list.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`

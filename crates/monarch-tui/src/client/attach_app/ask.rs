@@ -2,7 +2,7 @@
 //! copy-mode range or a review hunk, its keys, and sending the prompt to
 //! the chosen agent.
 
-use monarch_core::{AgentKind, PaneId};
+use monarch_core::{AgentId, PaneId};
 use monarch_proto::{ClientMsg, GridPoint, SelectShape};
 
 use super::AttachApp;
@@ -98,8 +98,8 @@ impl AttachApp {
     }
 
     /// Starts `kinds` beside the pane, each asked `text`.
-    fn start_beside(&mut self, kinds: Vec<AgentKind>, text: String) {
-        let names: Vec<&str> = kinds.iter().map(|k| k.name()).collect();
+    fn start_beside(&mut self, kinds: Vec<AgentId>, text: String) {
+        let names: Vec<&str> = kinds.iter().map(AgentId::as_str).collect();
         let started = format!("starting {} with the ask", names.join(" and "));
         let msg = ClientMsg::LaunchWithPrompt {
             kinds,
@@ -113,7 +113,7 @@ impl AttachApp {
     /// Swaps the composer for the branch form that starts `kinds` in new
     /// worktrees of the repository the ask is about, each asked `text`.
     /// Outside a repository the composer stays open, saying so.
-    fn start_in_worktree(&mut self, kinds: Vec<AgentKind>, text: String, words: &str) {
+    fn start_in_worktree(&mut self, kinds: Vec<AgentId>, text: String, words: &str) {
         let quoted = self
             .popups
             .ask

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::AgentKind;
+use crate::{AgentId, AgentRegistry};
 
 /// The placeholder in `args` and `resume_args` that becomes the session id.
 pub const SESSION_ID: &str = "{session_id}";
@@ -29,42 +29,24 @@ pub struct AgentConfig {
 }
 
 impl AgentConfig {
-    /// The agents Monarch knows how to launch out of the box.
+    /// The agents Monarch knows how to launch out of the box, by id.
     #[must_use]
     pub fn builtin() -> BTreeMap<String, Self> {
-        AgentKind::ALL
-            .into_iter()
-            .map(|kind| (kind.name().to_owned(), Self::for_kind(kind)))
+        AgentRegistry::builtin()
+            .defs()
+            .iter()
+            .map(|def| (def.id.to_string(), def.launch.clone()))
             .collect()
     }
 
-    /// The built-in configuration of `kind`.
+    /// The built-in configuration of `agent`; the default (no command)
+    /// for one the registry doesn't know.
     #[must_use]
-    pub fn for_kind(kind: AgentKind) -> Self {
-        match kind {
-            AgentKind::Claude => Self::claude(),
-            AgentKind::Codex => Self::codex(),
-        }
-    }
-
-    fn claude() -> Self {
-        Self {
-            command: "claude".into(),
-            args: strings(&["--session-id", SESSION_ID]),
-            resume_args: strings(&["--resume", SESSION_ID]),
-            quick_answers: answers(&[("y", "1"), ("n", "\x1b")]),
-        }
-    }
-
-    /// Codex chooses its own id (its hooks report it); without one,
-    /// `codex resume` opens its picker of the directory's sessions.
-    fn codex() -> Self {
-        Self {
-            command: "codex".into(),
-            args: Vec::new(),
-            resume_args: strings(&["resume", SESSION_ID]),
-            quick_answers: answers(&[("y", "y"), ("n", "n")]),
-        }
+    pub fn for_agent(agent: &AgentId) -> Self {
+        AgentRegistry::builtin()
+            .get(agent)
+            .map(|def| def.launch.clone())
+            .unwrap_or_default()
     }
 
     /// What the inbox sends to this agent's pane for `key`, if the key is
@@ -110,10 +92,10 @@ impl AgentConfig {
     #[must_use]
     pub fn warnings(&self, id: &str) -> Vec<String> {
         let mut out = Vec::new();
-        if id.parse::<AgentKind>().is_err() {
+        if id.parse::<AgentId>().is_err() {
             out.push(format!(
                 "`agents.{id}` is not an agent Monarch can launch ({}); ignored",
-                AgentKind::choices()
+                AgentRegistry::builtin().choices()
             ));
         } else if self.command.trim().is_empty() {
             out.push(format!(
@@ -136,20 +118,23 @@ impl AgentConfig {
     }
 }
 
-fn strings(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| (*s).to_owned()).collect()
-}
-
-fn answers(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    impl AgentConfig {
+        fn claude() -> Self {
+            Self::for_agent(&AgentId::new("claude"))
+        }
+
+        fn codex() -> Self {
+            Self::for_agent(&AgentId::new("codex"))
+        }
+    }
 
     #[test]
     fn claude_chooses_an_id_and_expands_it() {
@@ -235,10 +220,12 @@ mod tests {
     }
 
     #[test]
-    fn builtin_covers_every_kind() {
+    fn builtin_covers_every_agent_and_strangers_get_nothing() {
         let builtin = AgentConfig::builtin();
-        for kind in AgentKind::ALL {
-            assert_eq!(builtin[kind.name()], AgentConfig::for_kind(kind));
+        for id in AgentRegistry::builtin().ids() {
+            assert_eq!(builtin[id.as_str()], AgentConfig::for_agent(id));
         }
+        let stranger = AgentConfig::for_agent(&AgentId::new("aider"));
+        assert_eq!(stranger, AgentConfig::default(), "no command to run");
     }
 }

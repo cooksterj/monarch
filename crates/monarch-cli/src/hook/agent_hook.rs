@@ -12,7 +12,7 @@
 //! parent's activity line alone, so parallel sub-agents don't fight over
 //! it.
 
-use monarch_core::{AgentKind, AgentState, PaneId};
+use monarch_core::{AgentId, AgentState, PaneId};
 use monarch_proto::{AgentReport, BackgroundTask, SubagentReport};
 use serde_json::Value;
 
@@ -20,13 +20,13 @@ use super::tool_activity::ToolActivity;
 
 /// One hook call's JSON input, from `agent`.
 pub(crate) struct AgentHook<'a> {
-    agent: AgentKind,
+    agent: AgentId,
     input: &'a Value,
 }
 
 impl<'a> AgentHook<'a> {
     /// Wraps the JSON `agent`'s hook received on stdin.
-    pub fn new(agent: AgentKind, input: &'a Value) -> Self {
+    pub fn new(agent: AgentId, input: &'a Value) -> Self {
         Self { agent, input }
     }
 
@@ -38,7 +38,7 @@ impl<'a> AgentHook<'a> {
             pane,
             session_id: self.field("session_id").map(str::to_owned),
             cwd: self.field("cwd").map(str::to_owned),
-            ..AgentReport::unplaced(self.agent)
+            ..AgentReport::unplaced(self.agent.clone())
         };
         if let Some(id) = self.field("agent_id").filter(|id| !id.is_empty()) {
             return self.subagent_report(id, base);
@@ -232,10 +232,10 @@ mod tests {
     use super::*;
 
     fn report(input: &Value) -> Option<(Option<AgentState>, Option<String>)> {
-        let report = AgentHook::new(AgentKind::Claude, input).report(Some(PaneId(4)))?;
+        let report = AgentHook::new(AgentId::new("claude"), input).report(Some(PaneId(4)))?;
         assert_eq!(
             (report.pane, report.agent),
-            (Some(PaneId(4)), AgentKind::Claude)
+            (Some(PaneId(4)), AgentId::new("claude"))
         );
         Some((report.state, report.activity))
     }
@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn sessions_start_idle_and_end_as_a_shell() {
         let start = json!({"hook_event_name": "SessionStart", "session_id": "abc"});
-        let sent = AgentHook::new(AgentKind::Claude, &start)
+        let sent = AgentHook::new(AgentId::new("claude"), &start)
             .report(Some(PaneId(1)))
             .expect("report");
         assert_eq!(sent.session_id.as_deref(), Some("abc"));
@@ -311,18 +311,18 @@ mod tests {
             "hook_event_name": "PreToolUse", "cwd": "/w", "tool_name": "apply_patch",
             "tool_input": {"command": "*** Begin Patch\n*** Update File: /w/src/lib.rs\n@@\n-a\n+b\n"}
         });
-        let sent = AgentHook::new(AgentKind::Codex, &patch)
+        let sent = AgentHook::new(AgentId::new("codex"), &patch)
             .report(None)
             .expect("report");
         assert_eq!(sent.cwd.as_deref(), Some("/w"));
-        assert_eq!(sent.agent, AgentKind::Codex);
+        assert_eq!(sent.agent, AgentId::new("codex"));
         assert_eq!(sent.activity.as_deref(), Some("Edit src/lib.rs"));
         let interrupt = json!({"hook_event_name": "Interrupt", "turn_id": "t1"});
         assert_eq!(report(&interrupt), says(AgentState::Idle, "Interrupted"));
     }
 
     fn child(input: &Value) -> AgentReport {
-        AgentHook::new(AgentKind::Claude, input)
+        AgentHook::new(AgentId::new("claude"), input)
             .report(Some(PaneId(4)))
             .expect("report")
     }
@@ -386,7 +386,7 @@ mod tests {
             "prompt": "\n  Run wc -l a.txt and report the count.\nBe brief.",
             "permission_mode": "default", "transcript_path": null, "model": "gpt"
         });
-        let prompt = AgentHook::new(AgentKind::Codex, &input)
+        let prompt = AgentHook::new(AgentId::new("codex"), &input)
             .report(Some(PaneId(4)))
             .expect("report");
         assert_eq!(
@@ -449,7 +449,7 @@ mod tests {
         assert_eq!(main.subagent, None, "an empty id is the main agent");
         let unknown = json!({"hook_event_name": "TaskCreated", "agent_id": "a1"});
         assert!(
-            AgentHook::new(AgentKind::Claude, &unknown)
+            AgentHook::new(AgentId::new("claude"), &unknown)
                 .report(None)
                 .is_none()
         );
@@ -566,7 +566,7 @@ mod tests {
             let child = json!({"hook_event_name": event, "agent_id": "a1",
                 "notification_type": "permission_prompt"});
             let reports = [main, child].iter().any(|input| {
-                AgentHook::new(AgentKind::Claude, input)
+                AgentHook::new(AgentId::new("claude"), input)
                     .report(None)
                     .is_some()
             });

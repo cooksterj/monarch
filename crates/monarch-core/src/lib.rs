@@ -7,7 +7,9 @@
 mod action;
 mod action_group;
 mod age_label;
-mod agent_kind;
+mod agent_def;
+mod agent_id;
+mod agent_registry;
 mod agent_state;
 mod clock;
 mod config;
@@ -26,7 +28,9 @@ mod unix_millis;
 pub use action::{Action, RESIZE_STEP};
 pub use action_group::ActionGroup;
 pub use age_label::age_label;
-pub use agent_kind::AgentKind;
+pub use agent_def::AgentDef;
+pub use agent_id::AgentId;
+pub use agent_registry::AgentRegistry;
 pub use agent_state::AgentState;
 pub use clock::Clock;
 pub use config::{

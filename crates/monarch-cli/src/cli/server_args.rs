@@ -1,7 +1,7 @@
 //! Arguments for `monarch server`.
 
 use clap::Args;
-use monarch_core::AgentKind;
+use monarch_core::AgentId;
 
 /// How to run a session server in the foreground or as a daemon.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Args)]
@@ -15,7 +15,7 @@ pub struct ServerArgs {
     /// Start an agent pane, resumable after a restart (repeatable):
     /// `claude` or `codex`.
     #[arg(long = "agent", value_name = "AGENT")]
-    pub agents: Vec<AgentKind>,
+    pub agents: Vec<AgentId>,
     /// Detach from the terminal (used when `monarch` auto-starts a server).
     #[arg(long)]
     pub daemon: bool,

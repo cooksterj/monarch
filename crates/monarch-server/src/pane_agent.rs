@@ -1,6 +1,6 @@
 //! An agent Monarch launched in a pane, and how to resume its session.
 
-use monarch_core::{AgentConfig, AgentKind};
+use monarch_core::{AgentConfig, AgentId};
 use serde::{Deserialize, Serialize};
 
 use crate::AgentHistory;
@@ -18,7 +18,7 @@ use crate::AgentHistory;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaneAgent {
     /// Which agent.
-    pub kind: AgentKind,
+    pub kind: AgentId,
     /// The agent's own session id, when known.
     pub session_id: Option<String>,
     /// Whether it has a conversation to resume, as its hooks tell.
@@ -30,7 +30,7 @@ impl PaneAgent {
     /// A new session of `kind`, with its id chosen now when `config`'s
     /// launch arguments ask for one.
     #[must_use]
-    pub fn new_session(kind: AgentKind, config: &AgentConfig) -> Self {
+    pub fn new_session(kind: AgentId, config: &AgentConfig) -> Self {
         let session_id = config
             .chooses_session_id()
             .then(|| uuid::Uuid::new_v4().to_string());
@@ -65,7 +65,7 @@ impl PaneAgent {
         match self.resume_argv(config) {
             Some(argv) => (argv, self.clone()),
             None => {
-                let fresh = Self::new_session(self.kind, config);
+                let fresh = Self::new_session(self.kind.clone(), config);
                 (fresh.launch_argv(config), fresh)
             }
         }
@@ -92,14 +92,14 @@ impl PaneAgent {
 mod tests {
     use super::*;
 
-    fn builtin(kind: AgentKind) -> AgentConfig {
-        AgentConfig::for_kind(kind)
+    fn builtin(kind: &str) -> AgentConfig {
+        AgentConfig::for_agent(&AgentId::new(kind))
     }
 
     #[test]
     fn claude_launches_with_a_chosen_id_and_resumes_it() {
-        let config = builtin(AgentKind::Claude);
-        let agent = PaneAgent::new_session(AgentKind::Claude, &config);
+        let config = builtin("claude");
+        let agent = PaneAgent::new_session(AgentId::new("claude"), &config);
         let id = agent.session_id.clone().expect("chosen at launch");
         assert!(uuid::Uuid::parse_str(&id).is_ok(), "claude requires a UUID");
         assert_eq!(
@@ -115,16 +115,16 @@ mod tests {
 
     #[test]
     fn each_claude_session_gets_its_own_id() {
-        let config = builtin(AgentKind::Claude);
-        let a = PaneAgent::new_session(AgentKind::Claude, &config);
-        let b = PaneAgent::new_session(AgentKind::Claude, &config);
+        let config = builtin("claude");
+        let a = PaneAgent::new_session(AgentId::new("claude"), &config);
+        let b = PaneAgent::new_session(AgentId::new("claude"), &config);
         assert_ne!(a.session_id, b.session_id);
     }
 
     #[test]
     fn codex_without_an_id_resumes_through_the_picker() {
-        let config = builtin(AgentKind::Codex);
-        let agent = PaneAgent::new_session(AgentKind::Codex, &config);
+        let config = builtin("codex");
+        let agent = PaneAgent::new_session(AgentId::new("codex"), &config);
         assert_eq!(agent.session_id, None, "codex picks its own");
         assert_eq!(agent.launch_argv(&config), ["codex"]);
         assert_eq!(
@@ -142,22 +142,20 @@ mod tests {
     #[test]
     fn codex_with_a_reported_id_resumes_it() {
         let agent = PaneAgent {
-            kind: AgentKind::Codex,
+            kind: AgentId::new("codex"),
             session_id: Some("0199a213-81c0-7800-8aa1-bbab2a035a53".into()),
             history: AgentHistory::Started,
         };
         assert_eq!(
-            agent
-                .resume_argv(&builtin(AgentKind::Codex))
-                .expect("resumable"),
+            agent.resume_argv(&builtin("codex")).expect("resumable"),
             ["codex", "resume", "0199a213-81c0-7800-8aa1-bbab2a035a53"]
         );
     }
 
     #[test]
     fn a_pane_never_prompted_starts_afresh_with_the_same_id() {
-        let config = builtin(AgentKind::Claude);
-        let mut agent = PaneAgent::new_session(AgentKind::Claude, &config);
+        let config = builtin("claude");
+        let mut agent = PaneAgent::new_session(AgentId::new("claude"), &config);
         let id = agent.session_id.clone().expect("chosen");
         assert_eq!(
             agent.restore(&config).0,
@@ -178,11 +176,11 @@ mod tests {
     fn without_resume_args_a_restore_is_a_new_session() {
         let config = AgentConfig {
             resume_args: Vec::new(),
-            ..builtin(AgentKind::Claude)
+            ..builtin("claude")
         };
         let agent = PaneAgent {
             history: AgentHistory::Started,
-            ..PaneAgent::new_session(AgentKind::Claude, &config)
+            ..PaneAgent::new_session(AgentId::new("claude"), &config)
         };
         let (argv, fresh) = agent.restore(&config);
         assert_ne!(fresh.session_id, agent.session_id, "the old id is taken");
@@ -200,9 +198,9 @@ mod tests {
         let config = AgentConfig {
             command: "my-codex".into(),
             args: vec!["--full-auto".into()],
-            ..builtin(AgentKind::Codex)
+            ..builtin("codex")
         };
-        let agent = PaneAgent::new_session(AgentKind::Codex, &config);
+        let agent = PaneAgent::new_session(AgentId::new("codex"), &config);
         assert_eq!(agent.launch_argv(&config), ["my-codex", "--full-auto"]);
     }
 }

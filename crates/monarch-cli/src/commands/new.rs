@@ -39,7 +39,7 @@ pub(crate) fn run(
             .into_owned(),
         name: args.name.clone(),
         base: args.base.clone(),
-        agent: args.agent,
+        agent: args.agent.clone(),
         root: (config.projects.worktree_root.as_ref()).map(|r| r.to_string_lossy().into_owned()),
         prompt: None,
     };

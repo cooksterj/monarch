@@ -155,7 +155,7 @@ impl AttachState {
             .enumerate()
             .map(|(i, tab)| {
                 let name = shorten(self.tab_name(tab).trim());
-                let icon = tab.focused().and_then(|p| self.agent(p).agent);
+                let icon = tab.focused().and_then(|p| self.agent(p).agent.as_ref());
                 let mut label = match icon {
                     Some(agent) => format!("{} {} {name}", i + 1, agent.icon()),
                     None => format!("{} {name}", i + 1),
@@ -225,8 +225,8 @@ impl AttachState {
 
     /// A pane's name from what the layout said and later messages.
     fn pane_name<'a>(&'a self, sent: &'a PaneSummary) -> &'a str {
-        if let Some(kind) = self.agent(sent).agent {
-            return kind.name();
+        if let Some(kind) = &self.agent(sent).agent {
+            return kind.as_str();
         }
         let latest = |map: &'a BTreeMap<PaneId, String>| map.get(&sent.pane).map(String::as_str);
         let title = latest(&self.titles).or(sent.title.as_deref());

@@ -196,7 +196,7 @@ fn draw_badge(status: &CheckoutStatus, chrome: Chrome<'_>, area: Rect, buf: &mut
 fn pane_line(pane: &SidebarRow, row: Rect, (icons, chrome): (bool, Chrome<'_>), buf: &mut Buffer) {
     let marker = if pane.focused { "▸" } else { " " };
     let glyph = pane.look.map_or(pane.state.glyph(), |l| l.symbol);
-    let icon = match pane.agent {
+    let icon = match &pane.agent {
         Some(agent) => format!("{} ", agent.icon()),
         None if icons => "  ".to_owned(),
         None => String::new(),
@@ -209,6 +209,7 @@ fn pane_line(pane: &SidebarRow, row: Rect, (icons, chrome): (bool, Chrome<'_>), 
     }
     if let Some(color) = pane
         .agent
+        .as_ref()
         .and_then(|a| chrome.agent(a))
         .filter(|_| row.width > 4)
     {
@@ -372,8 +373,8 @@ mod tests {
     #[test]
     fn agents_get_their_icon_and_other_rows_stay_aligned() {
         let mut groups = groups();
-        groups[0].rows[0].agent = Some(monarch_core::AgentKind::Claude);
-        groups[1].rows[0].agent = Some(monarch_core::AgentKind::Codex);
+        groups[0].rows[0].agent = Some(monarch_core::AgentId::new("claude"));
+        groups[1].rows[0].agent = Some(monarch_core::AgentId::new("codex"));
         let (text, _) = draw(&groups, 24, 7);
         insta::assert_snapshot!(text, @r"
         ▾ monarch  feat/sidebar│

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use monarch_core::{AgentConfig, AgentKind, PaneId};
+use monarch_core::{AgentConfig, AgentId, PaneId};
 use portable_pty::CommandBuilder;
 
 use crate::{PaneAgent, PaneEnv};
@@ -75,7 +75,7 @@ impl PaneSpec {
     /// Claude Code gets a chosen session id so it can be resumed after a
     /// restart).
     #[must_use]
-    pub fn agent(kind: AgentKind, config: &AgentConfig) -> Self {
+    pub fn agent(kind: AgentId, config: &AgentConfig) -> Self {
         let agent = PaneAgent::new_session(kind, config);
         Self {
             argv: agent.launch_argv(config),
@@ -199,8 +199,8 @@ mod tests {
 
     #[test]
     fn agent_panes_run_the_agent_and_remember_it() {
-        let config = AgentConfig::for_kind(AgentKind::Claude);
-        let spec = PaneSpec::agent(AgentKind::Claude, &config);
+        let config = AgentConfig::for_agent(&AgentId::new("claude"));
+        let spec = PaneSpec::agent(AgentId::new("claude"), &config);
         let agent = spec.agent.clone().expect("agent");
         assert_eq!(spec.argv, agent.launch_argv(&config));
         assert_eq!(spec.argv[0], "claude");

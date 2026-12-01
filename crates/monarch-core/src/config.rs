@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::AgentKind;
+use crate::AgentId;
 
 pub use agents::{AgentConfig, SESSION_ID};
 pub use keys::KeysConfig;
@@ -71,15 +71,16 @@ impl Config {
         toml::to_string_pretty(&Self::default()).unwrap_or_default()
     }
 
-    /// How to launch `kind`: its `[agents.<id>]` table, or the built-in
-    /// one when the table is missing or names no command.
+    /// How to launch `agent`: its `[agents.<id>]` table, or the built-in
+    /// one when the table is missing or names no command (the default,
+    /// for an agent the registry doesn't know).
     #[must_use]
-    pub fn agent(&self, kind: AgentKind) -> AgentConfig {
+    pub fn agent(&self, agent: &AgentId) -> AgentConfig {
         self.agents
-            .get(kind.name())
-            .filter(|agent| !agent.command.trim().is_empty())
+            .get(agent.as_str())
+            .filter(|config| !config.command.trim().is_empty())
             .cloned()
-            .unwrap_or_else(|| AgentConfig::for_kind(kind))
+            .unwrap_or_else(|| AgentConfig::for_agent(agent))
     }
 
     /// Problems in the `[agents]` tables (each falls back to a built-in).
@@ -120,14 +121,14 @@ mod tests {
     fn agent_lookup_honours_the_table_and_falls_back() {
         let mut config = Config::default();
         config.agents.get_mut("claude").expect("claude").command = "my-claude".into();
-        assert_eq!(config.agent(AgentKind::Claude).command, "my-claude");
+        assert_eq!(config.agent(&AgentId::new("claude")).command, "my-claude");
         config.agents.get_mut("codex").expect("codex").command = String::new();
         assert_eq!(
-            config.agent(AgentKind::Codex),
-            AgentConfig::for_kind(AgentKind::Codex)
+            config.agent(&AgentId::new("codex")),
+            AgentConfig::for_agent(&AgentId::new("codex"))
         );
         config.agents.remove("claude");
-        assert_eq!(config.agent(AgentKind::Claude).command, "claude");
+        assert_eq!(config.agent(&AgentId::new("claude")).command, "claude");
         assert_eq!(config.agent_warnings().len(), 1, "the empty command");
     }
 }

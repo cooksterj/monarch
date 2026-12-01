@@ -61,7 +61,7 @@ pub(super) type TransitionLog = VecDeque<AgentTransition>;
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentKind, AgentState};
+    use monarch_core::{AgentId, AgentState};
     use monarch_proto::{AgentReport, StatusSource};
 
     use super::*;
@@ -72,7 +72,7 @@ mod tests {
         AgentStatus {
             state,
             activity: activity.map(Into::into),
-            agent: Some(AgentKind::Claude),
+            agent: Some(AgentId::new("claude")),
             subagents: Vec::new(),
             queued: Vec::new(),
         }
@@ -82,13 +82,13 @@ mod tests {
     fn states_are_logged_with_their_source_and_the_oldest_dropped() {
         let mut engine = StateEngine::default();
         assert!(engine.transitions(P).is_empty());
-        engine.launched(P, AgentKind::Claude);
+        engine.launched(P, AgentId::new("claude"));
         engine.log(P, &status(AgentState::Idle, None), UnixMillis(1_000));
         engine.report(
             P,
             &AgentReport {
                 state: Some(AgentState::Working),
-                ..AgentReport::new(P, AgentKind::Claude)
+                ..AgentReport::new(P, AgentId::new("claude"))
             },
         );
         engine.log(

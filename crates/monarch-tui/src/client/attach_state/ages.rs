@@ -52,7 +52,7 @@ impl AttachState {
 
 #[cfg(test)]
 mod tests {
-    use monarch_core::{AgentKind, PaneId};
+    use monarch_core::{AgentId, PaneId};
     use monarch_proto::{AgentStatus, LayoutMsg, ScreenSize, ServerMsg, TabSummary};
 
     use super::*;
@@ -92,7 +92,7 @@ mod tests {
         let status = AgentStatus {
             state: agent,
             activity: None,
-            agent: Some(AgentKind::Claude),
+            agent: Some(AgentId::new("claude")),
             subagents: Vec::new(),
             queued: Vec::new(),
         };

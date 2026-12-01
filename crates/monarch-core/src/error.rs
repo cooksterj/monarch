@@ -26,8 +26,13 @@ pub enum CoreError {
     #[error("cannot locate a home directory; set MONARCH_CONFIG or HOME")]
     NoHome,
     /// An agent name Monarch does not know.
-    #[error("unknown agent {0:?}; expected one of: {choices}", choices = crate::AgentKind::choices())]
-    UnknownAgent(String),
+    #[error("unknown agent {name:?}; expected one of: {choices}")]
+    UnknownAgent {
+        /// The name given.
+        name: String,
+        /// The agents Monarch knows, comma-separated.
+        choices: String,
+    },
     /// An agent state name Monarch does not know.
     #[error("unknown state {0:?}; expected one of: working, blocked, idle, done, error, exited")]
     UnknownState(String),
