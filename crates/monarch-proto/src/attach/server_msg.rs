@@ -1,6 +1,6 @@
 //! Messages from the server to an attached client.
 
-use monarch_core::PaneId;
+use monarch_core::{AgentId, PaneId};
 use serde::{Deserialize, Serialize};
 
 use super::{AgentStatus, AgentTiming, Delta, LayoutMsg, PanePlace, Snapshot, StyleDef};
@@ -147,6 +147,9 @@ pub enum ServerMsg {
         /// text.
         text: String,
     },
+    /// Sent on attach: the agents whose program the server found on its
+    /// `PATH`, the ones `prefix A`, `prefix N` and ask offer.
+    Agents(Vec<AgentId>),
 }
 
 #[cfg(test)]
@@ -188,6 +191,7 @@ mod tests {
                 pane,
                 text: "fn main".into(),
             },
+            ServerMsg::Agents(vec![AgentId::new("claude"), AgentId::new("aider")]),
         ] {
             let bytes = postcard::to_allocvec(&msg).expect("encode");
             assert_eq!(postcard::from_bytes::<ServerMsg>(&bytes).ok(), Some(msg));

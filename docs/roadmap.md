@@ -44,11 +44,10 @@ publishing stays off (`git_only`) until the user decides otherwise.
    detected agent launches, resumes, shows its icon and takes asks. Done: agents are `AgentId`s
    from a registry of bundled TOML definitions: Claude Code, Codex, Gemini CLI, OpenCode, Cursor,
    GitHub Copilot and Amp, each with its own icon and colour; `[agents.<id>]` changes any of them
-   field by field, turns one off (`enabled = false`) or adds your own. Next slices: (d) `prefix A`
-   and ask list the agents found on the server's `PATH`, sent to clients on attach (until then
-   they list all seven, and `+ new each agent` fails at the first one not installed). Then hooks for
-   agents that have them, through one event format and an adapter each, and the other detected
-   agents (Qwen, Kiro, Cline, Grok, Droid, Kimi, …) as asked for.
+   field by field, turns one off (`enabled = false`) or adds your own; `prefix A`, `prefix N` and
+   ask offer only the agents found on the server's `PATH`. Next: hooks for agents that have them,
+   through one event format and an adapter each, and the other detected agents (Qwen, Kiro, Cline,
+   Grok, Droid, Kimi, …) as asked for.
 2. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
 3. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").

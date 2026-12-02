@@ -148,6 +148,12 @@ impl ServerContext {
         self.spawn(&spec, None, placement)
     }
 
+    /// The agents installed where the server runs, for clients to offer.
+    #[must_use]
+    pub fn installed_agents(&self) -> Vec<AgentId> {
+        self.launch.installed.clone()
+    }
+
     /// What a pane running agent `kind` in the focused pane's directory
     /// starts with.
     #[must_use]

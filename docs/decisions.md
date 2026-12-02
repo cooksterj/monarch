@@ -111,6 +111,12 @@ already says. Dates are when the decision was made.
   CLI before parsing arguments, the client on every reload) rather than threaded through every
   call; the server reads it once at start, as it does the rest of its config. Agent colours stay
   theme tokens for bundled agents, with `color` for one of the user's.
+- **The server decides which agents are installed** (2026-12-01). Pickers list only agents whose
+  command is on a `PATH`; the server's (or `[terminal].env`'s) is the one that matters, since it
+  starts the panes and a client may run elsewhere. It checks once at start and sends the list on
+  attach (`ServerMsg::Agents`, wire 27) rather than on every picker open; installing an agent
+  then needs a server restart, as config changes to agents already do. Until a client hears, it
+  offers every agent.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`

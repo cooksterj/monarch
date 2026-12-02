@@ -33,6 +33,9 @@ impl AttachConnection {
     pub async fn serve(ctx: Arc<ServerContext>, stream: UnixStream) -> Result<(), ServerError> {
         let (rd, wr) = stream.into_split();
         let (lane, lane_rx) = mpsc::channel(RENDER_LANE);
+        // What it may offer to start, before any frame.
+        let agents = ServerMsg::Agents(ctx.installed_agents());
+        let _ = lane.send(vec![agents]).await;
         let id = ctx.lock().add_client(lane);
         ctx.wake();
         let writer = tokio::spawn(write_frames(wr, lane_rx));
