@@ -10,8 +10,8 @@ use crate::PaneSpec;
 /// The parts of the config a server consults when it starts a pane.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchConfig {
-    /// How each agent is launched and resumed (`[agents.<id>]`, or the
-    /// built-in when the table is missing or names no command).
+    /// How each agent is launched and resumed: the bundled agents with
+    /// the `[agents.<id>]` tables laid over them, and the user's own.
     pub agents: BTreeMap<AgentId, AgentConfig>,
     /// Scrollback lines for shell panes.
     pub scrollback: usize,
@@ -33,9 +33,11 @@ impl Default for LaunchConfig {
 impl From<&Config> for LaunchConfig {
     fn from(config: &Config) -> Self {
         Self {
-            agents: AgentRegistry::builtin()
-                .ids()
-                .map(|id| (id.clone(), config.agent(id)))
+            agents: config
+                .registry()
+                .defs()
+                .iter()
+                .map(|def| (def.id.clone(), def.launch.clone()))
                 .collect(),
             scrollback: config.terminal.scrollback,
             agent_scrollback: config.terminal.agent_scrollback,
@@ -66,7 +68,7 @@ impl LaunchConfig {
     }
 
     /// Which agent a foreground program is, by its name: the configured
-    /// commands (a wrapper named in `command`) and the built-in names.
+    /// commands (a wrapper named in `command`) and the bundled names.
     #[must_use]
     pub fn programs(&self) -> BTreeMap<String, AgentId> {
         let mut out = AgentRegistry::builtin().programs();
@@ -105,10 +107,22 @@ mod tests {
 
     #[test]
     fn a_configured_wrapper_is_known_by_name_beside_the_builtins() {
+        let table = |command: &str| monarch_core::AgentOverride {
+            command: Some(command.to_owned()),
+            ..monarch_core::AgentOverride::default()
+        };
         let mut config = Config::default();
-        config.agents.get_mut("claude").expect("claude").command = "/opt/my-claude".into();
+        config
+            .agents
+            .insert("claude".into(), table("/opt/my-claude"));
+        config.agents.insert("aider".into(), table("aider"));
         let programs = LaunchConfig::from(&config).programs();
         assert_eq!(programs.get("my-claude"), Some(&AgentId::new("claude")));
+        assert_eq!(
+            programs.get("aider"),
+            Some(&AgentId::new("aider")),
+            "the user's own"
+        );
         assert_eq!(programs.get("claude"), Some(&AgentId::new("claude")));
         assert_eq!(programs.get("codex"), Some(&AgentId::new("codex")));
         assert_eq!(programs.get("zsh"), None);

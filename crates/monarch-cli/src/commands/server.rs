@@ -104,9 +104,12 @@ mod tests {
     #[test]
     fn agents_launch_as_the_config_says() {
         let mut config = Config::default();
-        let claude = config.agents.get_mut("claude").expect("claude");
-        claude.command = "my-claude".into();
-        claude.args = vec!["--model".into(), "opus".into()];
+        let claude = monarch_core::AgentOverride {
+            command: Some("my-claude".into()),
+            args: Some(vec!["--model".into(), "opus".into()]),
+            ..monarch_core::AgentOverride::default()
+        };
+        config.agents.insert("claude".into(), claude);
         let args = ServerArgs {
             agents: vec![AgentId::new("claude")],
             ..ServerArgs::default()

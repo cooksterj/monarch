@@ -394,18 +394,39 @@ take effect for the next session you start; a running server keeps the values it
 | `agents.<id>.command` | `claude`, `codex`, `gemini`, `opencode`, `cursor-agent`, `copilot`, `amp` | the program `--agent`, `monarch new --agent`, `prefix A` and `prefix N` run; a wrapper script works and is recognised by name |
 | `agents.<id>.args` | `["--session-id", "{session_id}"]` / `[]` | its arguments for a new session; `{session_id}` makes Monarch choose a UUID so the pane can be resumed |
 | `agents.<id>.resume_args` | `["--resume", "{session_id}"]` / `["resume", "{session_id}"]` | arguments to resume after a restart; an argument naming `{session_id}` is left out when no id is known (Codex before its hooks report one); empty means start a new session instead |
-| `agents.<id>.quick_answers` | `y`/`n` per agent | what an inbox key sends to that agent's pane, e.g. `y = "1"` |
+| `agents.<id>.quick_answers` | `y`/`n` per agent | what an inbox key sends to that agent's pane, e.g. `y = "1"`; added to the bundled ones key by key |
 | `agents.<id>.prompt_args` | `["{prompt}"]`; `["-i", "{prompt}"]` for Gemini and Copilot, `["--prompt", "{prompt}"]` for OpenCode, `[]` for Amp | how a new agent from ask is handed its first prompt; empty means it can't be, and ask doesn't offer it |
+| `agents.<id>.enabled` | `true` | `false` leaves the agent out of `prefix A`, `prefix N` and ask; a pane running it by hand is still recognised |
+| `agents.<id>.name` | its name | how pickers and notices call it |
+| `agents.<id>.icon` | its icon (`▸` for your own) | one character, shown in the sidebar and tab bar |
+| `agents.<id>.color` | its theme token | the icon's colour, `"#rrggbb"` |
 
-To add a default flag to every agent Monarch starts, keep the placeholder:
+An `[agents.<id>]` table changes only what it names; everything else stays as bundled. To add a
+default flag to Claude Code, keep the placeholder:
 
 ```toml
 [agents.claude]
 args = ["--model", "opus", "--session-id", "{session_id}"]
+
+[agents.amp]
+enabled = false            # never offered
 ```
 
-Only the agents above can be configured; any other `[agents.<id>]` table is reported and
-ignored, as is an empty `command` (the built-in one is used).
+A table with a new id adds your own agent; it needs a `command`, and the rest is optional:
+
+```toml
+[agents.aider]
+name = "Aider"
+command = "aider"
+icon = "◇"
+color = "#14b8a6"
+prompt_args = ["--message", "{prompt}"]
+```
+
+Ids are lowercase letters, digits, `-` and `_`. A table for a new id without a `command` is
+reported and ignored, as is an empty `command` for a bundled agent (its own is used) and a colour
+that isn't `#rrggbb`. Changes apply to new panes when the config is reloaded; the server reads
+the agents when it starts.
 
 ### Themes
 

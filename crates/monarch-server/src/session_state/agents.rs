@@ -133,7 +133,8 @@ impl SessionState {
             return Some(pane);
         }
         let cwd = Path::new(report.cwd.as_deref()?);
-        let program = AgentRegistry::builtin().program(&report.agent);
+        let registry = AgentRegistry::current();
+        let program = registry.program(&report.agent);
         let candidates: Vec<PaneId> = self
             .panes
             .iter()

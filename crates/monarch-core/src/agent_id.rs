@@ -33,18 +33,18 @@ impl AgentId {
     /// Its single-cell icon in the sidebar and tab bar.
     #[must_use]
     pub fn icon(&self) -> char {
-        AgentRegistry::builtin()
+        AgentRegistry::current()
             .get(self)
             .map_or(UNKNOWN_ICON, |def| def.icon)
     }
 
     /// How the agent calls itself, for notices (`Claude Code`); the id
-    /// for one the registry doesn't know.
+    /// for one the agents in effect don't include.
     #[must_use]
-    pub fn display_name(&self) -> &str {
-        AgentRegistry::builtin()
+    pub fn display_name(&self) -> String {
+        AgentRegistry::current()
             .get(self)
-            .map_or(self.as_str(), |def| def.name.as_str())
+            .map_or_else(|| self.0.clone(), |def| def.name.clone())
     }
 }
 
@@ -57,9 +57,10 @@ impl fmt::Display for AgentId {
 impl FromStr for AgentId {
     type Err = CoreError;
 
-    /// An agent Monarch knows, by id in any case (`Claude`).
+    /// An agent in effect (bundled or from the config), by id in any
+    /// case (`Claude`).
     fn from_str(text: &str) -> Result<Self, CoreError> {
-        AgentRegistry::builtin()
+        AgentRegistry::current()
             .find(text)
             .map(|def| def.id.clone())
     }

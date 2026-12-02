@@ -18,6 +18,7 @@ pub use cli::{
 
 /// Parses `std::env::args` and runs the selected command.
 pub fn run() -> ExitCode {
+    commands::use_configured_agents();
     let cli = Cli::parse();
     let mut stdout = std::io::stdout().lock();
     match commands::dispatch(cli, &mut stdout) {

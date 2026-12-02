@@ -138,7 +138,7 @@ fn items(targets: &[AskTarget], worktree: bool) -> Vec<PickerItem> {
         START_DETAIL
     };
     let start = starts().into_iter().map(|kinds| {
-        let names: Vec<&str> = kinds.iter().map(|k| k.display_name()).collect();
+        let names: Vec<String> = kinds.iter().map(AgentId::display_name).collect();
         let who = match names.as_slice() {
             [one] => (*one).to_owned(),
             [a, b] => format!("{a} and {b}"),
@@ -153,12 +153,11 @@ fn items(targets: &[AskTarget], worktree: bool) -> Vec<PickerItem> {
     targets.iter().map(AskTarget::item).chain(start).collect()
 }
 
-/// What the start rows start, in order: each agent that takes a first
-/// prompt on its command line alone, then all of them together.
+/// What the start rows start, in order: each agent on offer that takes a
+/// first prompt on its command line alone, then all of them together.
 fn starts() -> Vec<Vec<AgentId>> {
-    let all: Vec<AgentId> = AgentRegistry::builtin()
-        .defs()
-        .iter()
+    let all: Vec<AgentId> = AgentRegistry::current()
+        .launchable()
         .filter(|def| def.launch.takes_prompt())
         .map(|def| def.id.clone())
         .collect();

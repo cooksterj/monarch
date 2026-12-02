@@ -50,6 +50,7 @@ impl AttachApp {
     /// Switches to `opts`. A sidebar hidden with `prefix t` stays hidden
     /// unless the file's `sidebar` setting itself changed.
     fn apply_options(&mut self, opts: AttachOptions) {
+        monarch_core::AgentRegistry::set_current(opts.agents.clone());
         if opts.sidebar != self.opts.sidebar {
             self.sidebar = opts.sidebar;
         }

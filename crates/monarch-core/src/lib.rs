@@ -34,8 +34,8 @@ pub use agent_registry::AgentRegistry;
 pub use agent_state::AgentState;
 pub use clock::Clock;
 pub use config::{
-    AgentConfig, Config, ConfigLoader, KeysConfig, LoadedConfig, MouseMode, PROMPT, ProjectsConfig,
-    SESSION_ID, SessionConfig, TerminalConfig, ThemeConfig, UiConfig,
+    AgentConfig, AgentOverride, Config, ConfigLoader, KeysConfig, LoadedConfig, MouseMode, PROMPT,
+    ProjectsConfig, SESSION_ID, SessionConfig, TerminalConfig, ThemeConfig, UiConfig,
 };
 pub use error::CoreError;
 pub use given_name::given_name;

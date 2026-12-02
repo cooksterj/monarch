@@ -2,11 +2,12 @@
 
 use serde::Deserialize;
 
-use crate::{AgentConfig, AgentId};
+use crate::{AgentConfig, AgentId, Rgb};
 
 /// An agent Monarch can launch, resume and show: its id, name and icon,
-/// and its built-in launch configuration (`[agents.<id>]` in the user's
-/// config takes its place). Read from `agents/<id>.toml`.
+/// its launch configuration, and whether pickers offer it. Bundled ones
+/// are read from `agents/<id>.toml`; `[agents.<id>]` in the user's config
+/// changes them or adds more.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AgentDef {
@@ -18,6 +19,18 @@ pub struct AgentDef {
     pub icon: char,
     /// How to launch and resume it, and its inbox quick answers.
     pub launch: AgentConfig,
+    /// Its icon's colour when the user's config gives one; else its theme
+    /// token (bundled agents) or the text's own.
+    #[serde(skip)]
+    pub color: Option<Rgb>,
+    /// Offered by `prefix A`, `prefix N` and ask (`enabled = false` in the
+    /// user's config turns that off).
+    #[serde(skip, default = "enabled")]
+    pub enabled: bool,
+}
+
+const fn enabled() -> bool {
+    true
 }
 
 impl AgentDef {
@@ -46,6 +59,7 @@ mod tests {
         );
         assert_eq!(def.launch.launch_argv(None), ["x", "--fast"]);
         assert!(def.launch.resume_args.is_empty(), "not resumable");
+        assert!(def.enabled && def.color.is_none(), "offered, theme colours");
     }
 
     #[test]

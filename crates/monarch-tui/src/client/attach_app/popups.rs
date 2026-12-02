@@ -173,7 +173,7 @@ mod tests {
         let drawn = popups.views(Chrome::default(), "ctrl+b", false, now);
         assert!(drawn.help.is_some() && drawn.menu.is_none() && drawn.welcome.is_none());
         popups.projects = None;
-        popups.launch = Some(LaunchPicker::new(&monarch_core::AgentConfig::builtin()));
+        popups.launch = Some(LaunchPicker::new(monarch_core::AgentRegistry::builtin()));
         assert!(
             popups.any() && views(&popups),
             "the launch picker draws as a picker"

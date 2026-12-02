@@ -30,6 +30,19 @@ use crate::hook::ApiClient;
 
 use crate::{AttachArgs, Cli, Command};
 
+/// Makes the config's agents (`[agents.<id>]`) the ones in effect, before
+/// arguments naming agents are parsed. Hooks skip it: they run on every
+/// agent event and never name one. A config that doesn't load is
+/// reported by the command that reads it.
+pub(crate) fn use_configured_agents() {
+    if std::env::args().nth(1).as_deref() == Some("hook") {
+        return;
+    }
+    if let Ok(loaded) = ConfigLoader::from_env().load() {
+        monarch_core::AgentRegistry::set_current(loaded.config.registry());
+    }
+}
+
 /// Runs the command selected by `cli`, writing user-facing output to `out`.
 pub(crate) fn dispatch(cli: Cli, out: &mut dyn Write) -> anyhow::Result<ExitCode> {
     if let Some(Command::Hook(cmd)) = cli.command {

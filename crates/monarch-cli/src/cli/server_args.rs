@@ -12,8 +12,8 @@ pub struct ServerArgs {
     /// Shell command for an initial pane (repeatable); the shell when absent.
     #[arg(long = "pane", value_name = "CMD")]
     pub panes: Vec<String>,
-    /// Start an agent pane, resumable after a restart (repeatable):
-    /// `claude` or `codex`.
+    /// Start an agent pane, resumable after a restart (repeatable): an
+    /// agent's id, bundled or from `[agents.<id>]`.
     #[arg(long = "agent", value_name = "AGENT")]
     pub agents: Vec<AgentId>,
     /// Detach from the terminal (used when `monarch` auto-starts a server).
