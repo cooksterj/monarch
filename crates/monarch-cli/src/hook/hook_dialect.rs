@@ -9,6 +9,7 @@
 
 use serde_json::{Map, Value};
 
+use super::opencode_event::opencode_event;
 use crate::HookCommand;
 
 /// How one agent's hooks speak.
@@ -41,6 +42,7 @@ impl HookDialect {
             HookCommand::Claude | HookCommand::Codex => Some(input),
             HookCommand::Copilot => copilot(input),
             HookCommand::Gemini => gemini(input),
+            HookCommand::OpenCode => opencode_event(&input),
         }
     }
 

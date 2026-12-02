@@ -46,38 +46,30 @@ publishing stays off (`git_only`) until the user decides otherwise.
    GitHub Copilot and Amp, each with its own icon and colour; `[agents.<id>]` changes any of them
    field by field, turns one off (`enabled = false`) or adds your own; `prefix A`, `prefix N` and
    ask offer only the agents found on the server's `PATH`; Gemini CLI and Copilot report through
-   hooks (`monarch setup`). Next: items 2–4, then the other detected agents (Qwen, Kiro, Cline,
+   hooks and OpenCode through a plugin (`monarch setup`). Next: items 2–3, then the other detected agents (Qwen, Kiro, Cline,
    Grok, Droid, Kimi, …) as asked for.
-2. **OpenCode hooks**: OpenCode 2 has no command hooks, only TypeScript plugins
-   (`~/.config/opencode/plugins/`), and they run in one background server shared by every
-   OpenCode window, which doesn't have the pane's environment. A plugin of Monarch's own, installed
-   by `monarch setup`, subscribes to `session.execution.started`, the tool events,
-   `permission.asked`/`replied`, `session.idle` and `session.execution.failed`, and pipes each to
-   `monarch hook opencode`. The server places reports like Codex's (by session id, then directory;
-   `session.created` carries the directory). Check first whether `opencode --standalone` keeps
-   the pane's environment.
-3. **Amp hooks**: Amp also has only TypeScript plugins (`~/.config/amp/plugins/`), but they run
+2. **Amp hooks**: Amp also has only TypeScript plugins (`~/.config/amp/plugins/`), but they run
    in the `amp` process, so the pane's environment is probably there. A plugin that sends
    `agent.start`, `tool.call`/`tool.result` and `agent.end` (`done`/`error`/`cancelled`) to
    `monarch hook amp`. Amp asks no permission before tools; `thread.state`'s `awaiting-approval`
    may cover the rest.
-4. **Cursor hooks**: `~/.cursor/hooks.json` (`{"version": 1, "hooks": {…}}`, camelCase events) has
+3. **Cursor hooks**: `~/.cursor/hooks.json` (`{"version": 1, "hooks": {…}}`, camelCase events) has
    no permission or notification event. Its CLI is reported to skip the user-level file on macOS
    and not to send `stop` or `beforeSubmitPrompt`, and its docs now redirect to Grok Build. Wait
    until the CLI loads user hooks reliably, then map `beforeSubmitPrompt`, `preToolUse`,
    `postToolUse` and `stop` (`completed`/`aborted`/`error`); permission-type hooks must print
    `{"permission":"allow"}` or they block.
-5. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
-6. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
+4. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
+5. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").
-7. **Background work isn't "done"**: Claude Code backgrounds some commands (it refuses a
+6. **Background work isn't "done"**: Claude Code backgrounds some commands (it refuses a
    foreground `sleep`) and ends its turn, so its Stop hook shows ✓ while `N shell still running`
    is on its screen and it will resume when they finish. Show a distinct "waiting on background
    work" look instead: after a Stop, read the screen's running-shell count (a manifest capture, as
    sub-agent slice 3), and keep it out of the inbox until the shells end.
-8. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
+7. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
    full-screen pane.
-9. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
+8. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
    with the base branch, toggled with the uncommitted one (landing, overlap and best-of-N build on
    it); word diff inside paired changed lines; refresh when an agent's turn ends, plus a "this
    turn" view; staged/unstaged split with stage, unstage and revert per hunk; then horizontal
@@ -85,16 +77,16 @@ publishing stays off (`git_only`) until the user decides otherwise.
 
 Then the differentiators, in order (why: [decisions](decisions.md#product)):
 
-10. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
+9. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
    check command, opens a PR with `gh`, then removes the worktree and its branch.
-11. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
+10. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
    touch the same files or hunks.
-12. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
+11. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
    with the same prompt; review compares the finished diffs side by side and lands the one you pick.
-13. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
+12. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
    commands run, outcome), summarised on reattach and readable with `monarch agent log`.
-14. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
-15. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
+13. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
+14. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
    results.
 
 Considered, not committed: approval rules answered from the inbox ("always allow `cargo test`
@@ -113,6 +105,10 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
   of a 200 MB `cat`; how Claude Code probes OSC 7501.
 - **Spike 4**: a second client over `ssh localhost`; ten real idle `claude` panes.
 - **Restore**: a real `claude` conversation resumes after `kill -9` of the server.
+- **OpenCode through its background service**: after `monarch setup` and `opencode service
+  restart`, a real turn in a plain `opencode` pane goes Working → Blocked on a permission → Done.
+  (Checked: the plugin in a `--standalone` pane reporting a real turn, and service-style reports
+  placed by directory.)
 
 ## Known gaps
 

@@ -15,6 +15,9 @@ pub enum HookCommand {
     Gemini,
     /// A GitHub Copilot CLI hook (any event, PascalCase names).
     Copilot,
+    /// An OpenCode event, passed on by Monarch's OpenCode plugin.
+    #[command(name = "opencode")]
+    OpenCode,
 }
 
 /// The Claude Code events whose hooks report state: every event
@@ -82,6 +85,25 @@ const COPILOT_EVENTS: &[&str] = &[
     "Stop",
 ];
 
+/// The OpenCode events Monarch's plugin passes on. Some only carry what
+/// later ones need (a tool's name, the turn's reply) and stay in the
+/// plugin.
+const OPENCODE_EVENTS: &[&str] = &[
+    "session.created",
+    "session.inbox.enqueued",
+    "session.execution.started",
+    "session.tool.input.started",
+    "session.tool.called",
+    "session.tool.success",
+    "session.tool.failed",
+    "permission.asked",
+    "permission.replied",
+    "session.text.ended",
+    "session.execution.succeeded",
+    "session.execution.failed",
+    "session.execution.interrupted",
+];
+
 /// Seconds an agent waits for a hook; the hook finishes in milliseconds.
 const TIMEOUT: u32 = 5;
 /// Codex caps these events' hooks at 3 s and warns about longer ones.
@@ -89,7 +111,13 @@ const CODEX_SHORT: (&[&str], u32) = (&["SessionEnd", "Interrupt"], 3);
 
 impl HookCommand {
     /// Every agent with hooks.
-    pub const ALL: [Self; 4] = [Self::Claude, Self::Codex, Self::Gemini, Self::Copilot];
+    pub const ALL: [Self; 5] = [
+        Self::Claude,
+        Self::Codex,
+        Self::Gemini,
+        Self::Copilot,
+        Self::OpenCode,
+    ];
 
     /// The subcommand's name: `monarch hook <name>`.
     #[must_use]
@@ -99,6 +127,7 @@ impl HookCommand {
             Self::Codex => "codex",
             Self::Gemini => "gemini",
             Self::Copilot => "copilot",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -110,6 +139,7 @@ impl HookCommand {
             Self::Codex => "Codex",
             Self::Gemini => "Gemini CLI",
             Self::Copilot => "GitHub Copilot",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -121,6 +151,7 @@ impl HookCommand {
             Self::Codex => CODEX_EVENTS,
             Self::Gemini => GEMINI_EVENTS,
             Self::Copilot => COPILOT_EVENTS,
+            Self::OpenCode => OPENCODE_EVENTS,
         }
     }
 

@@ -9,7 +9,7 @@ use super::super::config::warnings;
 use super::super::setup::plan;
 use super::{DoctorEnv, Finding, Status};
 use crate::HookCommand;
-use crate::setup::{Change, ChangeKind, SkillFile};
+use crate::setup::{Change, ChangeKind, OwnedFile};
 
 /// The config file: loads, and without warnings.
 pub(super) fn config(loaded: Result<&LoadedConfig, String>) -> Finding {
@@ -65,8 +65,24 @@ fn hook(agent: HookCommand, env: &DoctorEnv) -> Finding {
         )
         .fix("monarch setup --dry-run names the problem"),
         Ok(None) => Finding::new(Status::Note, topic, "not installed"),
+        Ok(Some(changes)) if agent == HookCommand::OpenCode => plugin(topic, &file, &changes),
         Ok(Some(changes)) => hook_changes(topic, &file, &changes),
     }
+}
+
+/// OpenCode's state comes through Monarch's plugin rather than hooks.
+fn plugin(topic: &str, file: &Path, changes: &[Change]) -> Finding {
+    if changes.iter().any(|c| c.kind.edits()) {
+        let text = format!("plugin missing or out of date at {}", file.display());
+        return Finding::new(Status::Fail, topic, text)
+            .fix("monarch setup, then opencode service restart (its state won't show until then)");
+    }
+    let events = HookCommand::OpenCode.events().len();
+    Finding::new(
+        Status::Ok,
+        topic,
+        format!("plugin installed ({events} events)"),
+    )
 }
 
 fn hook_changes(topic: &str, file: &Path, changes: &[Change]) -> Finding {
@@ -110,7 +126,7 @@ pub(super) fn skills(env: &DoctorEnv) -> Vec<Finding> {
 fn skill(agent: HookCommand, env: &DoctorEnv) -> Option<Finding> {
     let topic = format!("{} skill", agent.title());
     let dir = env.setup.skills(agent)?;
-    let Ok(skill) = SkillFile::read(&dir) else {
+    let Ok(skill) = OwnedFile::skill(&dir) else {
         let text = format!("{} can't be read", dir.display());
         return Some(Finding::new(Status::Warn, topic, text));
     };
@@ -143,7 +159,9 @@ mod tests {
                 agents: home.join(".agents"),
                 gemini: home.join(".gemini"),
                 copilot: home.join(".copilot"),
+                opencode: home.join(".config/opencode"),
                 program: "/opt/monarch".into(),
+                program_path: "/opt/monarch".into(),
                 stamp: 0,
             },
             vars: BTreeMap::new(),

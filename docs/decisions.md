@@ -127,6 +127,14 @@ already says. Dates are when the decision was made.
   always print `{}`, because Gemini shows a hook's stderr when stdout is empty. OpenCode 2 and Amp
   only offer TypeScript plugins, and Cursor's CLI doesn't reliably load user-level hooks or send
   a stop or permission event, so their screens stay the source for now.
+- **OpenCode reports through a plugin Monarch writes, placed by directory unless it runs
+  privately** (2026-12-02). OpenCode 2 has no command hooks, only plugins, and runs them in one
+  background service that inherits the environment of whichever pane started it (seen holding
+  `MONARCH_PANE=p7`). The plugin trusts the pane's environment only in a `--standalone` pane's
+  private server (`serve --stdio`). Elsewhere it drops it, and the server places each report as it
+  does Codex's. The plugin passes raw events, and `monarch hook opencode` maps them, so the mapping
+  is Rust with tests. Launching OpenCode `--standalone` by default would place reports exactly, but
+  it changes how OpenCode runs, so it stays a one-line opt-in.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`

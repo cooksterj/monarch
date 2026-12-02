@@ -6,6 +6,7 @@
 //! remembers which hooks the user trusted), wrong paths are fixed in
 //! place and duplicates dropped. Every write is preceded by a backup.
 
+mod owned_setup;
 mod setup_report;
 
 use std::io::Write;
@@ -15,11 +16,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 
+use self::owned_setup::{plugin_file, setup_plugin, setup_skill};
 use self::setup_report::SetupReport;
 use crate::paint::Painter;
 use crate::setup::{
-    Change, ChangeKind, ClaudeSettings, CodexConfig, ConfigFile, CopilotHooks, HookConfig,
-    HookLine, SkillFile,
+    Change, ClaudeSettings, CodexConfig, ConfigFile, CopilotHooks, HookConfig, HookLine,
 };
 use crate::{HookCommand, SetupArgs};
 
@@ -37,15 +38,21 @@ pub(crate) struct SetupEnv {
     pub gemini: PathBuf,
     /// Copilot CLI's home (`~/.copilot`).
     pub copilot: PathBuf,
+    /// OpenCode's config directory (`~/.config/opencode`).
+    pub opencode: PathBuf,
     /// What hooks run: `monarch` when that is this binary, else its path.
     pub program: PathBuf,
+    /// This binary's full path, through `PATH`'s entry when that finds it
+    /// (a Homebrew link outlives upgrades): for OpenCode's background
+    /// service, whose `PATH` may not.
+    pub program_path: PathBuf,
     /// Distinguishes this run's backups.
     pub stamp: u64,
 }
 
 impl SetupEnv {
     /// Reads `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`,
-    /// `PATH` and this binary's location.
+    /// `XDG_CONFIG_HOME`, `PATH` and this binary's location.
     pub fn from_env() -> Self {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let dir = |var: &str, default: &str| {
@@ -57,13 +64,16 @@ impl SetupEnv {
             .and_then(|p| p.canonicalize())
             .unwrap_or_else(|_| PathBuf::from("monarch"));
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH);
+        let (program, program_path) = program(&exe, std::env::var_os("PATH").as_deref());
         Self {
             claude: dir("CLAUDE_CONFIG_DIR", ".claude"),
             codex: dir("CODEX_HOME", ".codex"),
             agents: home.join(".agents"),
             gemini: home.join(".gemini"),
             copilot: dir("COPILOT_HOME", ".copilot"),
-            program: program(&exe, std::env::var_os("PATH").as_deref()),
+            opencode: dir("XDG_CONFIG_HOME", ".config").join("opencode"),
+            program,
+            program_path,
             stamp: stamp.map_or(0, |d| d.as_secs()),
         }
     }
@@ -76,6 +86,8 @@ impl SetupEnv {
             HookCommand::Gemini => (&self.gemini, self.gemini.join("settings.json")),
             // A file of Monarch's own among the user-level hook files.
             HookCommand::Copilot => (&self.copilot, self.copilot.join("hooks/monarch.json")),
+            // A plugin of Monarch's own, loaded from the global plugins.
+            HookCommand::OpenCode => (&self.opencode, self.opencode.join("plugins/monarch.js")),
         }
     }
 
@@ -85,21 +97,25 @@ impl SetupEnv {
         match agent {
             HookCommand::Claude => Some(self.claude.join("skills")),
             HookCommand::Codex => Some(self.agents.join("skills")),
-            HookCommand::Gemini | HookCommand::Copilot => None,
+            HookCommand::Gemini | HookCommand::Copilot | HookCommand::OpenCode => None,
         }
     }
 }
 
-/// `monarch` if the first `monarch` on `path` is `exe`, else `exe`.
-fn program(exe: &Path, path: Option<&std::ffi::OsStr>) -> PathBuf {
+/// How hooks run this binary (`exe`), and its full path: `monarch` and
+/// `path`'s entry when the first `monarch` on `path` is `exe`, else `exe`
+/// both ways.
+fn program(exe: &Path, path: Option<&std::ffi::OsStr>) -> (PathBuf, PathBuf) {
     let first = path
         .into_iter()
         .flat_map(std::env::split_paths)
         .map(|dir| dir.join("monarch"))
         .find(|p| p.is_file());
-    match first.and_then(|p| p.canonicalize().ok()) {
-        Some(found) if found == exe => PathBuf::from("monarch"),
-        _ => exe.to_owned(),
+    match first {
+        Some(found) if found.canonicalize().ok().as_deref() == Some(exe) => {
+            (PathBuf::from("monarch"), found)
+        }
+        _ => (exe.to_owned(), exe.to_owned()),
     }
 }
 
@@ -135,7 +151,35 @@ fn setup_agent(
         report.absent(agent, dir)?;
         return Ok(());
     }
-    report.agent(agent, &path)?;
+    // The plugin's own line names its file.
+    let shown = if agent == HookCommand::OpenCode {
+        dir
+    } else {
+        &path
+    };
+    report.agent(agent, shown)?;
+    let edited = if agent == HookCommand::OpenCode {
+        setup_plugin(args, env, report)?
+    } else {
+        setup_hooks(agent, args, env, report)?
+    };
+    setup_skill(agent, args, env, report)?;
+    let installed = edited && !args.dry_run && !args.uninstall;
+    match after_install(agent).filter(|_| installed) {
+        Some(note) => Ok(report.note(note)?),
+        None => Ok(()),
+    }
+}
+
+/// Installs or removes Monarch's hooks in `agent`'s settings file;
+/// whether anything changed.
+fn setup_hooks(
+    agent: HookCommand,
+    args: SetupArgs,
+    env: &SetupEnv,
+    report: &mut SetupReport<'_>,
+) -> anyhow::Result<bool> {
+    let path = env.files(agent).1;
     let file = ConfigFile::read(&path)?;
     let mut config =
         parse(agent, file.text.as_deref()).with_context(|| path.display().to_string())?;
@@ -152,12 +196,7 @@ fn setup_agent(
     {
         report.backup(&backup)?;
     }
-    setup_skill(agent, args, env, report)?;
-    let installed = edited && !args.dry_run && !args.uninstall;
-    match after_install(agent).filter(|_| installed) {
-        Some(note) => Ok(report.note(note)?),
-        None => Ok(()),
-    }
+    Ok(edited)
 }
 
 /// What the user does next for `agent`'s new hooks to run.
@@ -169,33 +208,11 @@ fn after_install(agent: HookCommand) -> Option<&'static str> {
         HookCommand::Gemini | HookCommand::Copilot => {
             Some("restart it: hooks are read when it starts")
         }
+        HookCommand::OpenCode => {
+            Some("restart OpenCode's background service to load it: opencode service restart")
+        }
         HookCommand::Claude => None,
     }
-}
-
-/// Installs, updates or removes Monarch's skill for `agent`.
-fn setup_skill(
-    agent: HookCommand,
-    args: SetupArgs,
-    env: &SetupEnv,
-    report: &mut SetupReport<'_>,
-) -> anyhow::Result<()> {
-    let Some(dir) = env.skills(agent) else {
-        return Ok(());
-    };
-    let skill = SkillFile::read(&dir)?;
-    let kind = skill.plan(args.uninstall);
-    if args.uninstall && kind == ChangeKind::Unchanged {
-        return Ok(());
-    }
-    report.skill(kind, skill.path())?;
-    if kind.edits()
-        && !args.dry_run
-        && let Some(backup) = skill.apply(kind, env.stamp)?
-    {
-        report.backup(&backup)?;
-    }
-    Ok(())
 }
 
 /// What `monarch setup` would change for `agent`, without writing:
@@ -207,6 +224,10 @@ pub(crate) fn plan(agent: HookCommand, env: &SetupEnv) -> anyhow::Result<Option<
     let (dir, path) = env.files(agent);
     if !dir.is_dir() {
         return Ok(None);
+    }
+    if agent == HookCommand::OpenCode {
+        let kind = plugin_file(env)?.plan(false);
+        return Ok(Some(vec![Change::new("plugin", kind)]));
     }
     let file = ConfigFile::read(&path)?;
     let mut config =
@@ -220,6 +241,7 @@ fn parse(agent: HookCommand, text: Option<&str>) -> anyhow::Result<Box<dyn HookC
         HookCommand::Claude | HookCommand::Gemini => Box::new(ClaudeSettings::parse(text)?),
         HookCommand::Codex => Box::new(CodexConfig::parse(text)?),
         HookCommand::Copilot => Box::new(CopilotHooks::parse(text)?),
+        HookCommand::OpenCode => anyhow::bail!("OpenCode takes a plugin, not hooks"),
     })
 }
 
@@ -236,7 +258,9 @@ mod tests {
             agents: home.join(".agents"),
             gemini: home.join(".gemini"),
             copilot: home.join(".copilot"),
+            opencode: home.join(".config/opencode"),
             program: PathBuf::from("/opt/monarch"),
+            program_path: PathBuf::from("/opt/monarch"),
             stamp: 1,
         }
     }
@@ -277,6 +301,40 @@ mod tests {
             &env,
         );
         assert!(undo.contains("removed"), "{undo}");
+    }
+
+    #[test]
+    fn opencode_gets_a_plugin_naming_this_binary_in_full() {
+        let home = tempfile::tempdir().expect("dir");
+        let mut env = env(home.path());
+        env.program = PathBuf::from("monarch");
+        env.program_path = PathBuf::from("/opt/homebrew/bin/monarch");
+        fs::create_dir_all(&env.opencode).expect("opencode dir");
+        let (text, code) = run_with(SetupArgs::default(), &env);
+        assert_eq!(code, ExitCode::SUCCESS, "{text}");
+        assert!(text.contains("+ added        plugin "), "{text}");
+        assert!(text.contains("opencode service restart"), "{text}");
+        let plugin = env.opencode.join("plugins/monarch.js");
+        let written = fs::read_to_string(&plugin).expect("written");
+        assert!(written.contains(r#"const MONARCH = "/opt/homebrew/bin/monarch""#));
+        assert_eq!(
+            plan(HookCommand::OpenCode, &env).expect("plan"),
+            Some(vec![Change::new(
+                "plugin",
+                crate::setup::ChangeKind::Unchanged
+            )])
+        );
+        let (again, _) = run_with(SetupArgs::default(), &env);
+        assert!(again.contains("= unchanged    plugin "), "{again}");
+        let (undo, _) = run_with(
+            SetupArgs {
+                uninstall: true,
+                ..SetupArgs::default()
+            },
+            &env,
+        );
+        assert!(undo.contains("− removed      plugin "), "{undo}");
+        assert!(!plugin.exists() && env.opencode.join("plugins").is_dir());
     }
 
     #[test]
@@ -363,9 +421,16 @@ mod tests {
         fs::write(&exe, "").expect("write");
         let exe = exe.canonicalize().expect("canonical");
         let path = std::env::join_paths([dir.path()]).expect("path");
-        assert_eq!(program(&exe, Some(&path)), PathBuf::from("monarch"));
+        let entry = dir.path().join("monarch");
+        assert_eq!(
+            program(&exe, Some(&path)),
+            (PathBuf::from("monarch"), entry)
+        );
         let other = Path::new("/elsewhere/monarch");
-        assert_eq!(program(other, Some(&path)), other);
-        assert_eq!(program(&exe, None), exe);
+        assert_eq!(
+            program(other, Some(&path)),
+            (other.to_owned(), other.to_owned())
+        );
+        assert_eq!(program(&exe, None), (exe.clone(), exe));
     }
 }

@@ -1,5 +1,6 @@
-//! Monarch's agent skill: the `SKILL.md` built into this binary, and
-//! putting it in (or taking it out of) an agent's skills directory.
+//! A file Monarch owns outright in an agent's config (its skill, its
+//! OpenCode plugin): putting this version's copy in, or taking it out,
+//! backing up a copy the user changed.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,21 +12,39 @@ use super::{ChangeKind, ConfigFile, config_file::sibling};
 /// The skill as this version of Monarch ships it.
 pub(crate) const SKILL: &str = include_str!("../../skills/monarch/SKILL.md");
 
-/// Monarch's skill in one agent's skills directory
-/// (`<skills>/monarch/SKILL.md`), as it was read.
+/// One file Monarch owns, as it was read, and what this version puts
+/// there.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SkillFile {
+pub(crate) struct OwnedFile {
     file: ConfigFile,
+    content: String,
+    /// Whether its directory is Monarch's too, removed with it when empty.
+    own_dir: bool,
 }
 
-impl SkillFile {
-    /// Reads Monarch's skill under `skills`; it need not exist.
-    pub fn read(skills: &Path) -> anyhow::Result<Self> {
+impl OwnedFile {
+    /// Monarch's skill under an agent's `skills` directory
+    /// (`<skills>/monarch/SKILL.md`); it need not exist.
+    pub fn skill(skills: &Path) -> anyhow::Result<Self> {
         let file = ConfigFile::read(&skills.join("monarch").join("SKILL.md"))?;
-        Ok(Self { file })
+        Ok(Self {
+            file,
+            content: SKILL.to_owned(),
+            own_dir: true,
+        })
     }
 
-    /// Where the skill lives.
+    /// The file at `path`, which should hold `content`; it need not exist.
+    pub fn read(path: &Path, content: String) -> anyhow::Result<Self> {
+        let file = ConfigFile::read(path)?;
+        Ok(Self {
+            file,
+            content,
+            own_dir: false,
+        })
+    }
+
+    /// Where it lives.
     pub fn path(&self) -> &Path {
         &self.file.path
     }
@@ -34,7 +53,7 @@ impl SkillFile {
     pub fn plan(&self, uninstall: bool) -> ChangeKind {
         match (self.file.text.as_deref(), uninstall) {
             (None, false) => ChangeKind::Added,
-            (Some(text), false) if text == SKILL => ChangeKind::Unchanged,
+            (Some(text), false) if text == self.content => ChangeKind::Unchanged,
             (Some(_), false) => ChangeKind::Updated,
             (Some(_), true) => ChangeKind::Removed,
             (None, true) => ChangeKind::Unchanged,
@@ -49,18 +68,18 @@ impl SkillFile {
         match kind {
             ChangeKind::Added | ChangeKind::Updated => {
                 fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-                self.file.replace(SKILL, stamp)
+                self.file.replace(&self.content, stamp)
             }
             ChangeKind::Removed => self.remove(dir, stamp),
             ChangeKind::Skipped | ChangeKind::Unchanged => Ok(None),
         }
     }
 
-    /// Deletes the skill, keeping a copy if the user changed it, and its
-    /// directory if nothing else is in it.
+    /// Deletes it, keeping a copy if the user changed it, and its
+    /// directory if that is Monarch's and nothing else is in it.
     fn remove(&self, dir: &Path, stamp: u64) -> anyhow::Result<Option<PathBuf>> {
         let path = self.path();
-        let backup = if self.file.text.as_deref() == Some(SKILL) {
+        let backup = if self.file.text.as_deref() == Some(self.content.as_str()) {
             None
         } else {
             let backup = sibling(path, &format!("monarch-backup-{stamp}"));
@@ -68,7 +87,9 @@ impl SkillFile {
             Some(backup)
         };
         fs::remove_file(path).with_context(|| format!("removing {}", path.display()))?;
-        let _ = fs::remove_dir(dir);
+        if self.own_dir {
+            let _ = fs::remove_dir(dir);
+        }
         Ok(backup)
     }
 }
@@ -77,8 +98,25 @@ impl SkillFile {
 mod tests {
     use super::*;
 
-    fn skill_at(skills: &Path) -> SkillFile {
-        SkillFile::read(skills).expect("read")
+    fn skill_at(skills: &Path) -> OwnedFile {
+        OwnedFile::skill(skills).expect("read")
+    }
+
+    #[test]
+    fn a_file_in_a_shared_directory_leaves_the_directory() {
+        let home = tempfile::tempdir().expect("dir");
+        let path = home.path().join("plugins/monarch.js");
+        let plugin = OwnedFile::read(&path, "v1".into()).expect("read");
+        assert_eq!(plugin.plan(false), ChangeKind::Added);
+        plugin.apply(ChangeKind::Added, 1).expect("added");
+        let newer = OwnedFile::read(&path, "v2".into()).expect("read");
+        assert_eq!(newer.plan(false), ChangeKind::Updated, "a new version");
+        newer.apply(ChangeKind::Removed, 2).expect("removed");
+        assert!(!path.exists());
+        assert!(
+            home.path().join("plugins").is_dir(),
+            "not Monarch's to remove"
+        );
     }
 
     #[test]

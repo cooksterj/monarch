@@ -3,6 +3,7 @@
 mod agent_hook;
 mod api_client;
 mod hook_dialect;
+mod opencode_event;
 mod tool_activity;
 
 pub(crate) use agent_hook::AgentHook;

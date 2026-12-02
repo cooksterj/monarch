@@ -170,7 +170,9 @@ mod tests {
                 agents: "/h/.agents".into(),
                 gemini: "/h/.gemini".into(),
                 copilot: "/h/.copilot".into(),
+                opencode: "/h/.config/opencode".into(),
                 program: "/opt/bin/monarch".into(),
+                program_path: "/opt/bin/monarch".into(),
                 stamp: 0,
             },
             vars: vars
@@ -217,6 +219,7 @@ mod tests {
         let on_path = DoctorEnv {
             setup: SetupEnv {
                 program: "monarch".into(),
+                program_path: "monarch".into(),
                 ..e.setup.clone()
             },
             ..e.clone()

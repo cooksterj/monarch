@@ -109,11 +109,12 @@ impl<'a> SetupReport<'a> {
         Ok(())
     }
 
-    /// The skill at `path` met `kind`.
-    pub fn skill(&mut self, kind: ChangeKind, path: &Path) -> io::Result<()> {
+    /// The file Monarch owns at `path` (`what`: its skill, its plugin)
+    /// met `kind`.
+    pub fn owned(&mut self, kind: ChangeKind, what: &str, path: &Path) -> io::Result<()> {
         self.edited |= kind.edits();
         let path = self.painter.paths(&path.display().to_string());
-        self.line(kind, &format!("skill {}", self.painter.dim(&path)))
+        self.line(kind, &format!("{what} {}", self.painter.dim(&path)))
     }
 
     /// The old file was saved at `path`.

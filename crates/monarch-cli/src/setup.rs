@@ -11,7 +11,8 @@ mod copilot_hooks;
 mod hook_config;
 mod hook_line;
 mod hook_slot;
-mod skill_file;
+mod opencode_plugin;
+mod owned_file;
 
 pub(crate) use change::Change;
 pub(crate) use change_kind::ChangeKind;
@@ -22,4 +23,5 @@ pub(crate) use copilot_hooks::CopilotHooks;
 pub(crate) use hook_config::HookConfig;
 pub(crate) use hook_line::HookLine;
 pub(crate) use hook_slot::HookSlot;
-pub(crate) use skill_file::SkillFile;
+pub(crate) use opencode_plugin::opencode_plugin;
+pub(crate) use owned_file::OwnedFile;
