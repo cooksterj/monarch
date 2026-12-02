@@ -105,10 +105,6 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
   of a 200 MB `cat`; how Claude Code probes OSC 7501.
 - **Spike 4**: a second client over `ssh localhost`; ten real idle `claude` panes.
 - **Restore**: a real `claude` conversation resumes after `kill -9` of the server.
-- **OpenCode through its background service**: after `monarch setup` and `opencode service
-  restart`, a real turn in a plain `opencode` pane goes Working → Blocked on a permission → Done.
-  (Checked: the plugin in a `--standalone` pane reporting a real turn, and service-style reports
-  placed by directory.)
 
 ## Known gaps
 
