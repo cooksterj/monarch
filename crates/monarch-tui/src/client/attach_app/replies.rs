@@ -8,6 +8,10 @@ use crate::{Applied, Quote};
 impl AttachApp {
     /// Hands each answer in `applied` to whatever asked for it.
     pub(super) fn after_replies(&mut self, applied: &mut Applied) {
+        if let Some(ids) = applied.installed.take() {
+            self.opts.agents = self.opts.agents.clone().with_installed(ids);
+            monarch_core::AgentRegistry::set_current(self.opts.agents.clone());
+        }
         for (pane, review) in std::mem::take(&mut applied.reviews) {
             self.loaded_review(pane, review);
         }

@@ -1,5 +1,7 @@
 //! `monarch server`: run a session server.
 
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use monarch_core::Config;
@@ -12,8 +14,19 @@ pub(crate) fn run(args: &ServerArgs, config: &Config) -> anyhow::Result<ExitCode
     if args.daemon {
         Daemon::detach()?;
     }
-    Server::run(server_config(args, config))?;
+    let mut server = server_config(args, config);
+    server.launch = server.launch.checking_path(&pane_path(config));
+    Server::run(server)?;
     Ok(ExitCode::SUCCESS)
+}
+
+/// The `PATH` panes are started with: `[terminal].env`'s, else the
+/// server's own.
+fn pane_path(config: &Config) -> Vec<PathBuf> {
+    let path = (config.terminal.env.get("PATH").map(OsString::from))
+        .or_else(|| std::env::var_os("PATH"))
+        .unwrap_or_default();
+    std::env::split_paths(&path).collect()
 }
 
 fn server_config(args: &ServerArgs, config: &Config) -> ServerConfig {
@@ -56,6 +69,16 @@ mod tests {
     use monarch_core::AgentId;
 
     use super::*;
+
+    #[test]
+    fn the_panes_path_is_the_configured_one_when_set() {
+        let mut config = Config::default();
+        config.terminal.env.insert("PATH".into(), "/a:/b".into());
+        assert_eq!(
+            pane_path(&config),
+            [PathBuf::from("/a"), PathBuf::from("/b")]
+        );
+    }
 
     #[test]
     fn defaults_come_from_config() {

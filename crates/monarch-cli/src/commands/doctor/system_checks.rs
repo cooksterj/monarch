@@ -3,8 +3,9 @@
 
 use std::path::Path;
 
+use monarch_core::{AgentDef, AgentRegistry};
+
 use super::{DoctorEnv, Finding, Status};
-use crate::HookCommand;
 
 /// Whether typing `monarch` runs this binary.
 pub(super) fn binary(env: &DoctorEnv, exe: &Path) -> Finding {
@@ -38,24 +39,28 @@ pub(super) fn git(env: &DoctorEnv) -> Finding {
     }
 }
 
-/// Which agents are on `PATH`.
+/// Which agents are on `PATH`: the ones `prefix A`, `prefix N` and ask
+/// will offer.
 pub(super) fn agents(env: &DoctorEnv) -> Finding {
-    let (found, missing): (Vec<_>, Vec<_>) = HookCommand::ALL
-        .into_iter()
-        .partition(|agent| env.which(agent.name()).is_some());
-    let names =
-        |list: Vec<HookCommand>| list.iter().map(|a| a.name()).collect::<Vec<_>>().join(", ");
+    let registry = AgentRegistry::current();
+    let (found, missing): (Vec<&AgentDef>, Vec<&AgentDef>) = (registry.defs().iter())
+        .filter(|d| d.enabled)
+        .partition(|d| d.launch.installed_in(&env.path));
+    let names = |list: &[&AgentDef]| {
+        let ids: Vec<&str> = list.iter().map(|d| d.id.as_str()).collect();
+        ids.join(", ")
+    };
     match (found.is_empty(), missing.is_empty()) {
         (true, _) => Finding::new(
             Status::Note,
             "agents",
-            "neither claude nor codex is on PATH",
+            format!("none on PATH ({})", names(&missing)),
         ),
-        (false, true) => Finding::new(Status::Ok, "agents", format!("{} on PATH", names(found))),
+        (false, true) => Finding::new(Status::Ok, "agents", format!("{} on PATH", names(&found))),
         (false, false) => Finding::new(
             Status::Ok,
             "agents",
-            format!("{} on PATH ({} not found)", names(found), names(missing)),
+            format!("{} on PATH (not found: {})", names(&found), names(&missing)),
         ),
     }
 }
@@ -201,7 +206,9 @@ mod tests {
     fn missing_tools_and_paths_are_reported() {
         let e = env(&[]);
         assert_eq!(git(&e).status, Status::Fail);
-        assert_eq!(agents(&e).status, Status::Note);
+        let none = agents(&e);
+        assert_eq!(none.status, Status::Note);
+        assert!(none.text.contains("claude, codex"), "{}", none.text);
         let off_path = binary(&e, Path::new("/opt/bin/monarch"));
         assert_eq!(off_path.status, Status::Warn);
         assert!(off_path.fix.is_some_and(|f| f.contains("/opt/bin")));

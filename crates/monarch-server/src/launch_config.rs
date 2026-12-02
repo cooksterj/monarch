@@ -2,6 +2,7 @@
 //! scrollback, extra environment and whether restore relaunches agents.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use monarch_core::{AgentConfig, AgentId, AgentRegistry, Config};
 
@@ -22,6 +23,9 @@ pub struct LaunchConfig {
     /// Relaunch agents when restoring a session; off, their panes come
     /// back as shells in the same directory.
     pub resume_agents: bool,
+    /// The agents whose program is installed, which clients offer: every
+    /// agent until the server checks its `PATH` at start.
+    pub installed: Vec<AgentId>,
 }
 
 impl Default for LaunchConfig {
@@ -32,9 +36,10 @@ impl Default for LaunchConfig {
 
 impl From<&Config> for LaunchConfig {
     fn from(config: &Config) -> Self {
+        let registry = config.registry();
         Self {
-            agents: config
-                .registry()
+            installed: registry.ids().cloned().collect(),
+            agents: registry
                 .defs()
                 .iter()
                 .map(|def| (def.id.clone(), def.launch.clone()))
@@ -55,6 +60,17 @@ impl LaunchConfig {
             .get(agent)
             .cloned()
             .unwrap_or_else(|| AgentConfig::for_agent(agent))
+    }
+
+    /// Only the agents whose command can be run with `path` as `PATH`
+    /// count as installed.
+    #[must_use]
+    pub fn checking_path(mut self, path: &[PathBuf]) -> Self {
+        self.installed = (self.agents.iter())
+            .filter(|(_, agent)| agent.installed_in(path))
+            .map(|(id, _)| id.clone())
+            .collect();
+        self
     }
 
     /// The scrollback `spec`'s pane gets.
@@ -126,6 +142,14 @@ mod tests {
         assert_eq!(programs.get("claude"), Some(&AgentId::new("claude")));
         assert_eq!(programs.get("codex"), Some(&AgentId::new("codex")));
         assert_eq!(programs.get("zsh"), None);
+    }
+
+    #[test]
+    fn installed_agents_are_every_agent_until_the_path_is_checked() {
+        let launch = LaunchConfig::default();
+        assert_eq!(launch.installed.len(), launch.agents.len());
+        let checked = launch.checking_path(&[PathBuf::from("/nonexistent")]);
+        assert!(checked.installed.is_empty(), "{:?}", checked.installed);
     }
 
     #[test]

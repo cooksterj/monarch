@@ -1,7 +1,8 @@
 //! Every agent Monarch knows: the definitions bundled into the binary,
 //! changed and added to by the user's `[agents.<id>]` tables.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use crate::{AgentDef, AgentId, AgentOverride, CoreError};
@@ -25,6 +26,9 @@ static CURRENT: OnceLock<RwLock<Arc<AgentRegistry>>> = OnceLock::new();
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentRegistry {
     defs: Vec<AgentDef>,
+    /// The agents installed where the server runs, once it has said;
+    /// until then every agent counts as installed.
+    installed: Option<BTreeSet<AgentId>>,
 }
 
 impl AgentRegistry {
@@ -71,7 +75,11 @@ impl AgentRegistry {
                 Err(why) => warnings.push(why),
             }
         }
-        (Self { defs }, warnings)
+        let registry = Self {
+            defs,
+            installed: None,
+        };
+        (registry, warnings)
     }
 
     fn bundled() -> Self {
@@ -81,7 +89,10 @@ impl AgentRegistry {
                 AgentDef::parse(text).expect("invariant: bundled agents parse (a test checks)")
             })
             .collect();
-        Self { defs }
+        Self {
+            defs,
+            installed: None,
+        }
     }
 
     /// Every definition, in help order.
@@ -90,9 +101,33 @@ impl AgentRegistry {
         &self.defs
     }
 
-    /// The agents pickers offer: every one not turned off.
+    /// The agents pickers offer: every one not turned off and installed.
     pub fn launchable(&self) -> impl Iterator<Item = &AgentDef> {
-        self.defs.iter().filter(|d| d.enabled)
+        let installed = |d: &AgentDef| self.installed.as_ref().is_none_or(|i| i.contains(&d.id));
+        self.defs.iter().filter(move |d| d.enabled && installed(d))
+    }
+
+    /// The same agents, of which only `ids` are installed.
+    #[must_use]
+    pub fn with_installed(mut self, ids: impl IntoIterator<Item = AgentId>) -> Self {
+        self.installed = Some(ids.into_iter().collect());
+        self
+    }
+
+    /// The agents installed where the server runs, once it has said.
+    #[must_use]
+    pub fn installed(&self) -> Option<&BTreeSet<AgentId>> {
+        self.installed.as_ref()
+    }
+
+    /// The agents whose command can be run with `path` as `PATH`.
+    #[must_use]
+    pub fn installed_in(&self, path: &[PathBuf]) -> Vec<AgentId> {
+        self.defs
+            .iter()
+            .filter(|d| d.launch.installed_in(path))
+            .map(|d| d.id.clone())
+            .collect()
     }
 
     /// Every id, in help order.
@@ -236,6 +271,18 @@ mod tests {
         assert_eq!(registry.programs()["my-claude"], AgentId::new("claude"));
         let (plain, none) = AgentRegistry::with_overrides(&BTreeMap::new());
         assert_eq!((&plain, none.len()), (AgentRegistry::builtin(), 0));
+    }
+
+    #[test]
+    fn only_installed_agents_are_offered_once_known() {
+        let all = AgentRegistry::builtin().clone();
+        assert_eq!(all.launchable().count(), all.defs().len(), "until told");
+        let two = all.with_installed([AgentId::new("claude"), AgentId::new("amp")]);
+        let offered: Vec<&str> = two.launchable().map(|d| d.id.as_str()).collect();
+        assert_eq!(offered, ["claude", "amp"]);
+        assert!(two.find("codex").is_ok(), "still known");
+        assert_eq!(two.installed().map(BTreeSet::len), Some(2));
+        assert!(AgentRegistry::builtin().installed_in(&[]).is_empty());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! What applying server messages asks the client to do.
 
-use monarch_core::PaneId;
+use monarch_core::{AgentId, PaneId};
 use monarch_proto::{
     CodeFile, GridPoint, PaneExplanation, QuoteSource, Review, ServerMsg, WorktreeCreated,
     WorktreeEntry,
@@ -45,6 +45,8 @@ pub struct Applied {
     pub quotes: Vec<(PaneId, String, Option<QuoteSource>)>,
     /// Panes whose agent status changed.
     pub agents: Vec<PaneId>,
+    /// The agents installed where the server runs, when it said.
+    pub installed: Option<Vec<AgentId>>,
 }
 
 impl Applied {
@@ -65,6 +67,7 @@ impl Applied {
             ServerMsg::FileOpened { pane, file } => self.opened.push((pane, file)),
             ServerMsg::ViewFile { pane, file, line } => self.viewed.push((pane, file, line)),
             ServerMsg::NotAFile { pane, text } => self.not_files.push((pane, text)),
+            ServerMsg::Agents(ids) => self.installed = Some(ids),
             _ => {}
         }
     }

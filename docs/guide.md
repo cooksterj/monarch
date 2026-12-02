@@ -132,7 +132,9 @@ about twenty agents. `monarch agent explain` shows each pane's state and where i
 
 **Start an agent** with `prefix A`: choose one of the agents above (each row shows the command
 `agents.<id>.command` runs) and it opens in a new tab in the focused pane's directory, as
-`prefix c` opens a shell. For a new worktree use `prefix N` (below); for a new session,
+`prefix c` opens a shell. `prefix A`, `prefix N` and ask offer only the agents installed where
+the server runs (their command found on its `PATH`, checked when it starts; `monarch doctor`
+lists them), and not those turned off with `enabled = false`. For a new worktree use `prefix N` (below); for a new session,
 `monarch attach -s work --agent claude`.
 
 **The inbox**, `prefix a`, lists every agent waiting on you with the question it asked or the

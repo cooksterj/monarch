@@ -108,6 +108,20 @@ impl AgentConfig {
         (!self.resume_args.is_empty()).then(|| self.argv(&self.resume_args, session_id))
     }
 
+    /// Whether the command can be run with `path` as `PATH`: a command
+    /// naming a path is that file; a bare name is found in a directory.
+    #[must_use]
+    pub fn installed_in(&self, path: &[std::path::PathBuf]) -> bool {
+        let command = self.command.trim();
+        if command.is_empty() {
+            return false;
+        }
+        if command.contains('/') {
+            return std::path::Path::new(command).is_file();
+        }
+        path.iter().any(|dir| dir.join(command).is_file())
+    }
+
     /// The executable's file name, as a process list shows it.
     #[must_use]
     pub fn program_name(&self) -> &str {
@@ -129,6 +143,8 @@ impl AgentConfig {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     fn strings(items: &[&str]) -> Vec<String> {
@@ -230,6 +246,27 @@ mod tests {
         assert_eq!(claude.quick_answer('2'), None, "typed as it is");
         assert_eq!(AgentConfig::codex().quick_answer('y'), Some("y"));
         assert_eq!(AgentConfig::default().quick_answer('y'), None);
+    }
+
+    #[test]
+    fn installed_means_found_on_the_path_or_at_its_path() {
+        let dir = std::env::temp_dir().join(format!("monarch-path-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(dir.join("fake-agent"), "").expect("file");
+        let agent = |command: &str| AgentConfig {
+            command: command.into(),
+            ..AgentConfig::default()
+        };
+        let path = [PathBuf::from("/nonexistent"), dir.clone()];
+        assert!(agent("fake-agent").installed_in(&path));
+        assert!(
+            !agent("fake-agent").installed_in(&path[..1]),
+            "not on that PATH"
+        );
+        let full = dir.join("fake-agent").to_string_lossy().into_owned();
+        assert!(agent(&full).installed_in(&[]), "a path needs no PATH");
+        assert!(!agent("").installed_in(&path), "nothing to run");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
