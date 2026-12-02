@@ -52,12 +52,23 @@ pub(crate) fn findings(
 }
 
 /// Prints the report; fails when anything is broken.
+/// `quiet` leaves out the header and everything that's fine.
 pub(crate) fn run(
     findings: &[Finding],
     painter: &Painter,
+    quiet: bool,
     out: &mut dyn Write,
 ) -> anyhow::Result<ExitCode> {
-    DoctorReport::new(painter, findings).write(findings, out)?;
+    if quiet {
+        let shown: Vec<Finding> = findings
+            .iter()
+            .filter(|f| f.status >= Status::Warn)
+            .cloned()
+            .collect();
+        DoctorReport::new(painter, &shown).write_quiet(findings, out)?;
+    } else {
+        DoctorReport::new(painter, findings).write(findings, out)?;
+    }
     let failed = findings.iter().any(|f| f.status == Status::Fail);
     Ok(if failed {
         ExitCode::FAILURE
@@ -76,12 +87,12 @@ mod tests {
         let mut out = Vec::new();
         let broken = [Finding::new(Status::Fail, "git", "not found")];
         assert_eq!(
-            run(&broken, &painter, &mut out).expect("writes"),
+            run(&broken, &painter, false, &mut out).expect("writes"),
             ExitCode::FAILURE
         );
         let warned = [Finding::new(Status::Warn, "colour", "256")];
         assert_eq!(
-            run(&warned, &painter, &mut out).expect("writes"),
+            run(&warned, &painter, true, &mut out).expect("writes"),
             ExitCode::SUCCESS
         );
     }

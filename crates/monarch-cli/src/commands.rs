@@ -65,12 +65,12 @@ pub(crate) fn dispatch(cli: Cli, out: &mut dyn Write) -> anyhow::Result<ExitCode
     match cli.command {
         Some(Command::Hook(_)) => Ok(ExitCode::SUCCESS),
         Some(Command::Config(cmd)) => config::run(&cmd, &loader, out),
-        Some(Command::Doctor) => {
+        Some(Command::Doctor(args)) => {
             let loaded = loader.load();
             let exe = std::env::current_exe().unwrap_or_default();
             let env = doctor::DoctorEnv::from_env();
             let found = doctor::findings(&env, loaded.as_ref().map_err(ToString::to_string), &exe);
-            doctor::run(&found, &painter(loaded.as_ref().ok()), out)
+            doctor::run(&found, &painter(loaded.as_ref().ok()), args.quiet, out)
         }
         Some(Command::Setup(args)) => {
             let painter = painter(loader.load().ok().as_ref());

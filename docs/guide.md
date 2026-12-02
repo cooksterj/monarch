@@ -486,6 +486,8 @@ refuses the pane it runs in.
 
 `monarch doctor` checks the binary on `PATH`, the config, each agent's hooks and skill, git, the
 terminal's colour support and running sessions, and prints a fix for anything wrong.
+`monarch doctor --quiet` prints only what needs attention and a one-line verdict (`just install`
+runs it after `monarch setup`).
 
 - **An agent's state never changes.** Run `monarch setup`, then restart the agent: Gemini CLI
   and Copilot read hooks only when they start. Codex asks you to trust new hooks in its `/hooks`

@@ -2,6 +2,7 @@
 
 mod agent_command;
 mod attach_args;
+mod doctor_args;
 mod explain_args;
 mod hook_command;
 mod kill_args;
@@ -20,6 +21,7 @@ use clap::{Parser, Subcommand};
 
 pub use agent_command::AgentCommand;
 pub use attach_args::AttachArgs;
+pub use doctor_args::DoctorArgs;
 pub use explain_args::ExplainArgs;
 pub use hook_command::HookCommand;
 pub use kill_args::KillArgs;
@@ -88,7 +90,7 @@ pub enum Command {
     Setup(SetupArgs),
     /// Check Monarch's setup: config, agent hooks, git, the terminal and
     /// running sessions, with a fix for each problem.
-    Doctor,
+    Doctor(DoctorArgs),
     /// Report an agent's hook event to its pane (called by agents' hooks).
     #[command(subcommand)]
     Hook(HookCommand),

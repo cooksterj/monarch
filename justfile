@@ -32,7 +32,7 @@ install:
     cargo install --path . --locked
     bin="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/bin/monarch"
     "$bin" setup
-    "$bin" doctor || true
+    "$bin" doctor --quiet || true
 
 # Headless PTY harnesses that play the host terminal (scripts/smoke_*.py; CI runs them too).
 smoke:
