@@ -4,6 +4,7 @@
 mod cli;
 mod commands;
 mod hook;
+mod paint;
 mod setup;
 
 use std::process::ExitCode;

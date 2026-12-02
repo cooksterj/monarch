@@ -213,6 +213,12 @@ already says. Dates are when the decision was made.
   colour falls back to the default and says so at attach, on reload and in `monarch config check`.
 - **`terminal.env` cannot override `TERM` or `TERM_PROGRAM`** (2026-11-06). Monarch's own variables
   are set after the user's.
+- **`monarch setup` and `monarch doctor` draw in the theme, with hand-written escapes**
+  (2026-12-01, user's ask for more pizzazz). Both open with a header, group their lines (doctor
+  by section, setup by agent, each led by the agent's icon in its colour) and end in a tally.
+  Colours come from the config's theme tokens, as in the TUI, at 24-bit or 256 colours. Output
+  is plain when piped, under `NO_COLOR` or on `TERM=dumb`. A dozen lines of SGR didn't justify
+  a colour crate; `paint/` holds them.
 
 ## Delivery
 

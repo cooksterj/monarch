@@ -43,6 +43,15 @@ pub(crate) fn use_configured_agents() {
     }
 }
 
+/// Styles `setup` and `doctor` reports in the config's theme, or the
+/// default one when the config doesn't load.
+fn painter(loaded: Option<&monarch_core::LoadedConfig>) -> crate::paint::Painter {
+    let theme = loaded.map_or_else(monarch_core::Theme::dark, |l| {
+        l.config.theme.resolve(None).0
+    });
+    crate::paint::Painter::for_stdout(theme)
+}
+
 /// Runs the command selected by `cli`, writing user-facing output to `out`.
 pub(crate) fn dispatch(cli: Cli, out: &mut dyn Write) -> anyhow::Result<ExitCode> {
     if let Some(Command::Hook(cmd)) = cli.command {
@@ -61,9 +70,12 @@ pub(crate) fn dispatch(cli: Cli, out: &mut dyn Write) -> anyhow::Result<ExitCode
             let exe = std::env::current_exe().unwrap_or_default();
             let env = doctor::DoctorEnv::from_env();
             let found = doctor::findings(&env, loaded.as_ref().map_err(ToString::to_string), &exe);
-            doctor::run(&found, out)
+            doctor::run(&found, &painter(loaded.as_ref().ok()), out)
         }
-        Some(Command::Setup(args)) => setup::run(args, &setup::SetupEnv::from_env(), out),
+        Some(Command::Setup(args)) => {
+            let painter = painter(loader.load().ok().as_ref());
+            setup::run(args, &setup::SetupEnv::from_env(), &painter, out)
+        }
         Some(Command::Ls) => ls::run(out),
         Some(Command::Kill(args)) => kill::run(&args, out),
         Some(Command::Agent(cmd)) => agent::run(&cmd, &loader.load()?.config, out),

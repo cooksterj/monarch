@@ -1,5 +1,7 @@
 //! What setup did to one event's Monarch hook.
 
+use monarch_core::{Rgb, Theme};
+
 /// The outcome for one event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ChangeKind {
@@ -31,6 +33,30 @@ impl ChangeKind {
         }
     }
 
+    /// Its mark in setup's report: `+`, `~`, `−`, `!` or `=`.
+    #[must_use]
+    pub fn mark(self) -> &'static str {
+        match self {
+            Self::Added => "+",
+            Self::Updated => "~",
+            Self::Removed => "−",
+            Self::Skipped => "!",
+            Self::Unchanged => "=",
+        }
+    }
+
+    /// Its mark's colour; `None` for unchanged, which stays faint.
+    #[must_use]
+    pub fn colour(self, theme: &Theme) -> Option<Rgb> {
+        match self {
+            Self::Added => Some(theme.added),
+            Self::Updated => Some(theme.working),
+            Self::Removed => Some(theme.removed),
+            Self::Skipped => Some(theme.blocked_from),
+            Self::Unchanged => None,
+        }
+    }
+
     /// Whether the file changes.
     #[must_use]
     pub fn edits(self) -> bool {
@@ -49,5 +75,9 @@ mod tests {
         assert_eq!(ChangeKind::Unchanged.verb(true), "unchanged");
         assert!(ChangeKind::Updated.edits());
         assert!(!ChangeKind::Skipped.edits());
+        assert_eq!(ChangeKind::Removed.mark(), "−");
+        let theme = Theme::dark();
+        assert_eq!(ChangeKind::Added.colour(&theme), Some(theme.added));
+        assert_eq!(ChangeKind::Unchanged.colour(&theme), None);
     }
 }
