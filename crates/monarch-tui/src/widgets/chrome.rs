@@ -2,7 +2,7 @@
 //! is a theme, reverse video and bold otherwise (`NO_COLOR`), so it still
 //! reads in the host's own colours.
 
-use monarch_core::{AgentId, Rgb, Theme};
+use monarch_core::{AgentId, AgentRegistry, Rgb, Theme};
 use monarch_proto::BadgePart;
 use ratatui::style::{Color, Modifier, Style};
 
@@ -85,7 +85,9 @@ impl<'a> Chrome<'a> {
     /// drawn in the text's own.
     #[must_use]
     pub fn agent(&self, agent: &AgentId) -> Option<Color> {
-        self.theme.and_then(|t| t.agent(agent)).map(Self::color)
+        let theme = self.theme?;
+        let own = AgentRegistry::current().get(agent).and_then(|d| d.color);
+        own.or_else(|| theme.agent(agent)).map(Self::color)
     }
 
     /// A pop-up's inside: text on the raised `popup` surface, so it stands

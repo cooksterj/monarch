@@ -6,9 +6,7 @@
 //! what the agent expects; a key the table doesn't name, or a pane whose
 //! agent is unknown, gets the key as typed.
 
-use std::collections::BTreeMap;
-
-use monarch_core::{AgentConfig, AgentId, PaneId};
+use monarch_core::{AgentId, AgentRegistry, PaneId};
 
 /// The bytes an inbox key sends, and how to say what was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,17 +20,13 @@ pub struct QuickAnswer {
 }
 
 impl QuickAnswer {
-    /// Resolves `key` for a pane running `kind`, through `agents`
-    /// (`[agents.<id>]` by the agent's name).
+    /// Resolves `key` for a pane running `kind`, through that agent's
+    /// quick answers in `agents`.
     #[must_use]
-    pub fn resolve(
-        agents: &BTreeMap<String, AgentConfig>,
-        kind: Option<AgentId>,
-        key: char,
-    ) -> Self {
+    pub fn resolve(agents: &AgentRegistry, kind: Option<AgentId>, key: char) -> Self {
         let mapped = kind
-            .and_then(|k| agents.get(k.as_str()))
-            .and_then(|a| a.quick_answer(key));
+            .and_then(|k| agents.get(&k))
+            .and_then(|def| def.launch.quick_answer(key));
         match mapped {
             Some(text) => Self {
                 key,
@@ -81,8 +75,8 @@ fn describe(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    fn agents() -> BTreeMap<String, AgentConfig> {
-        AgentConfig::builtin()
+    fn agents() -> AgentRegistry {
+        AgentRegistry::builtin().clone()
     }
 
     #[test]
@@ -106,16 +100,23 @@ mod tests {
             (unknown.bytes.as_slice(), unknown.mapped),
             (b"y".as_slice(), false)
         );
-        let none = QuickAnswer::resolve(&BTreeMap::new(), Some(AgentId::new("claude")), 'y');
+        let none = QuickAnswer::resolve(
+            &AgentRegistry::with_overrides(&std::collections::BTreeMap::new()).0,
+            Some(AgentId::new("aider")),
+            'y',
+        );
         assert!(!none.mapped, "no table for the agent: typed as it is");
     }
 
     #[test]
     fn a_users_mapping_wins_and_odd_bytes_are_named_or_hidden() {
-        let mut agents = agents();
-        let claude = agents.get_mut("claude").expect("claude");
-        claude.quick_answers.insert("a".into(), "2\r".into());
-        claude.quick_answers.insert("e".into(), "\r".into());
+        let table = monarch_core::AgentOverride {
+            quick_answers: [("a", "2\r"), ("e", "\r")]
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .into(),
+            ..monarch_core::AgentOverride::default()
+        };
+        let (agents, _) = AgentRegistry::with_overrides(&[("claude".to_owned(), table)].into());
         let always = QuickAnswer::resolve(&agents, Some(AgentId::new("claude")), 'a');
         assert_eq!(always.bytes, b"2\r");
         assert_eq!(always.notice(PaneId(1)), "answered a to pane 1 (sent 2?)");

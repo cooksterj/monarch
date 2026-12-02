@@ -1,11 +1,10 @@
 //! What `monarch attach` needs to know, and how a config file sets it (at
 //! startup and on every reload).
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use monarch_core::{AgentConfig, Keymap, LoadedConfig, MouseMode, ThemeConfig};
+use monarch_core::{AgentRegistry, Keymap, LoadedConfig, MouseMode, ThemeConfig};
 
 use crate::TuiError;
 
@@ -48,8 +47,9 @@ pub struct AttachOptions {
     pub welcome: bool,
     /// `[projects].worktree_root`, sent with new-worktree requests.
     pub worktree_root: Option<String>,
-    /// `[agents.<id>]`, for the inbox's quick answers.
-    pub agents: BTreeMap<String, AgentConfig>,
+    /// The agents in effect: the bundled ones with `[agents.<id>]` laid
+    /// over them, for the pickers and the inbox's quick answers.
+    pub agents: AgentRegistry,
 }
 
 impl AttachOptions {
@@ -78,7 +78,7 @@ impl AttachOptions {
             warnings: Vec::new(),
             welcome: false,
             worktree_root: None,
-            agents: BTreeMap::new(),
+            agents: AgentRegistry::builtin().clone(),
         };
         opts.configure(loaded)?;
         Ok(opts)
@@ -116,7 +116,7 @@ impl AttachOptions {
         self.theme.clone_from(&config.theme);
         self.worktree_root =
             (config.projects.worktree_root.as_ref()).map(|r| r.to_string_lossy().into_owned());
-        self.agents.clone_from(&config.agents);
+        self.agents = config.registry();
         self.keymap = keymap;
         self.which_key_delay = Duration::from_millis(config.keys.which_key_delay_ms);
         self.repeat = Duration::from_millis(config.keys.repeat_ms);
@@ -147,7 +147,9 @@ mod tests {
         config.keys.preset = "tmux".into();
         config.ui.sidebar_width = 40;
         config.theme.colors.insert("acent".into(), "#000000".into());
-        config.agents.insert("aider".into(), AgentConfig::default());
+        config
+            .agents
+            .insert("aider".into(), monarch_core::AgentOverride::default());
         let opts = AttachOptions::new("/tmp/m.sock".into(), "main".into(), &loaded(config))
             .expect("valid");
         assert_eq!((opts.prefix, opts.prefix_label.as_str()), (0x01, "ctrl+a"));
@@ -159,7 +161,8 @@ mod tests {
         assert!(opts.warnings[2].contains("`agents.aider`"));
         assert!(opts.theme.colors.contains_key("acent"));
         assert!(opts.config_path.is_some_and(|p| p.ends_with("config.toml")));
-        assert_eq!(opts.agents["claude"].quick_answer('y'), Some("1"));
+        let claude = opts.agents.find("claude").expect("bundled");
+        assert_eq!(claude.launch.quick_answer('y'), Some("1"));
     }
 
     #[test]

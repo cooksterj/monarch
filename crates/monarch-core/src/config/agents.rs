@@ -47,21 +47,11 @@ impl Default for AgentConfig {
 }
 
 impl AgentConfig {
-    /// The agents Monarch knows how to launch out of the box, by id.
-    #[must_use]
-    pub fn builtin() -> BTreeMap<String, Self> {
-        AgentRegistry::builtin()
-            .defs()
-            .iter()
-            .map(|def| (def.id.to_string(), def.launch.clone()))
-            .collect()
-    }
-
-    /// The built-in configuration of `agent`; the default (no command)
-    /// for one the registry doesn't know.
+    /// How `agent` launches under the agents in effect; the default (no
+    /// command) for one they don't include.
     #[must_use]
     pub fn for_agent(agent: &AgentId) -> Self {
-        AgentRegistry::builtin()
+        AgentRegistry::current()
             .get(agent)
             .map(|def| def.launch.clone())
             .unwrap_or_default()
@@ -122,24 +112,6 @@ impl AgentConfig {
     #[must_use]
     pub fn program_name(&self) -> &str {
         self.command.rsplit('/').next().unwrap_or(&self.command)
-    }
-
-    /// Problems with this configuration of `id` (each falls back to the
-    /// built-in agent).
-    #[must_use]
-    pub fn warnings(&self, id: &str) -> Vec<String> {
-        let mut out = Vec::new();
-        if id.parse::<AgentId>().is_err() {
-            out.push(format!(
-                "`agents.{id}` is not an agent Monarch can launch ({}); ignored",
-                AgentRegistry::builtin().choices()
-            ));
-        } else if self.command.trim().is_empty() {
-            out.push(format!(
-                "`agents.{id}.command` is empty; the built-in `{id}` is used"
-            ));
-        }
-        out
     }
 
     fn argv(&self, template: &[String], session_id: Option<&str>) -> Vec<String> {
@@ -261,24 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn warnings_name_unknown_agents_and_empty_commands() {
-        assert!(AgentConfig::claude().warnings("claude").is_empty());
-        let blank = AgentConfig {
-            command: "  ".into(),
-            ..AgentConfig::claude()
-        };
-        assert_eq!(blank.warnings("claude").len(), 1);
-        assert!(blank.warnings("claude")[0].contains("built-in"));
-        let unknown = AgentConfig::claude().warnings("aider");
-        assert!(unknown[0].contains("not an agent"), "{unknown:?}");
-    }
-
-    #[test]
-    fn builtin_covers_every_agent_and_strangers_get_nothing() {
-        let builtin = AgentConfig::builtin();
-        for id in AgentRegistry::builtin().ids() {
-            assert_eq!(builtin[id.as_str()], AgentConfig::for_agent(id));
-        }
+    fn strangers_get_nothing_to_run() {
         let stranger = AgentConfig::for_agent(&AgentId::new("aider"));
         assert_eq!(stranger, AgentConfig::default(), "no command to run");
     }

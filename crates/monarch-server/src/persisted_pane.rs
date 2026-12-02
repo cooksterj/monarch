@@ -69,7 +69,7 @@ impl PersistedPane {
                 text.push_str(&agent.resume_note(&launch.agent(&agent.kind)));
             } else {
                 text.push_str("it was running ");
-                text.push_str(agent.kind.display_name());
+                text.push_str(&agent.kind.display_name());
                 text.push_str(" (resume_agents is off)");
             }
         } else if !self.is_shell() {

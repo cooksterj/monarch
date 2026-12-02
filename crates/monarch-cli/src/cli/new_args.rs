@@ -10,8 +10,8 @@ pub struct NewArgs {
     /// directory is named after it, under `[projects].worktree_root`
     /// (default: `<repo>-worktrees/` beside the repository).
     pub name: String,
-    /// Start this agent in the new tab instead of a shell: `claude` or
-    /// `codex`.
+    /// Start this agent in the new tab instead of a shell: `claude`,
+    /// `codex`, `gemini`, … or one of yours from `[agents.<id>]`.
     #[arg(long, value_name = "AGENT")]
     pub agent: Option<AgentId>,
     /// What a new branch starts from (default: the current commit).

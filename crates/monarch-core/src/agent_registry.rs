@@ -1,9 +1,10 @@
-//! Every agent Monarch knows: the definitions bundled into the binary.
+//! Every agent Monarch knows: the definitions bundled into the binary,
+//! changed and added to by the user's `[agents.<id>]` tables.
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
-use crate::{AgentDef, AgentId, CoreError};
+use crate::{AgentDef, AgentId, AgentOverride, CoreError};
 
 /// The bundled definitions, in the order help text lists them.
 const BUNDLED: [(&str, &str); 7] = [
@@ -15,6 +16,10 @@ const BUNDLED: [(&str, &str); 7] = [
     ("copilot", include_str!("../agents/copilot.toml")),
     ("amp", include_str!("../agents/amp.toml")),
 ];
+
+/// The agents in effect in this process: the bundled ones until the
+/// user's config is read. Icons and names are looked up here.
+static CURRENT: OnceLock<RwLock<Arc<AgentRegistry>>> = OnceLock::new();
 
 /// The agents Monarch can launch, resume and show. Pure data.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +33,45 @@ impl AgentRegistry {
     pub fn builtin() -> &'static Self {
         static BUILTIN: OnceLock<AgentRegistry> = OnceLock::new();
         BUILTIN.get_or_init(Self::bundled)
+    }
+
+    /// The agents in effect: the bundled ones, or what
+    /// [`set_current`](Self::set_current) last installed.
+    #[must_use]
+    pub fn current() -> Arc<Self> {
+        Arc::clone(&Self::slot().read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Makes `registry` the agents in effect, once the config is read.
+    pub fn set_current(registry: Self) {
+        *Self::slot().write().unwrap_or_else(PoisonError::into_inner) = Arc::new(registry);
+    }
+
+    fn slot() -> &'static RwLock<Arc<Self>> {
+        CURRENT.get_or_init(|| RwLock::new(Arc::new(Self::builtin().clone())))
+    }
+
+    /// The bundled agents with the user's `[agents.<id>]` tables laid over
+    /// them (new ids after the bundled, alphabetically), and what in the
+    /// tables was ignored.
+    #[must_use]
+    pub fn with_overrides(overrides: &BTreeMap<String, AgentOverride>) -> (Self, Vec<String>) {
+        let mut defs = Self::builtin().defs.clone();
+        let mut warnings = Vec::new();
+        for (id, table) in overrides {
+            let at = defs.iter().position(|d| d.id.as_str() == id);
+            match table.apply(id, at.map(|i| &defs[i])) {
+                Ok((def, ignored)) => {
+                    warnings.extend(ignored);
+                    match at {
+                        Some(i) => defs[i] = def,
+                        None => defs.push(def),
+                    }
+                }
+                Err(why) => warnings.push(why),
+            }
+        }
+        (Self { defs }, warnings)
     }
 
     fn bundled() -> Self {
@@ -44,6 +88,11 @@ impl AgentRegistry {
     #[must_use]
     pub fn defs(&self) -> &[AgentDef] {
         &self.defs
+    }
+
+    /// The agents pickers offer: every one not turned off.
+    pub fn launchable(&self) -> impl Iterator<Item = &AgentDef> {
+        self.defs.iter().filter(|d| d.enabled)
     }
 
     /// Every id, in help order.
@@ -162,6 +211,31 @@ mod tests {
             ["codex", "resume"]
         );
         assert_eq!(codex.quick_answer('y'), Some("y"));
+    }
+
+    #[test]
+    fn user_tables_change_add_and_turn_off_agents() {
+        let tables: BTreeMap<String, AgentOverride> = toml::from_str(
+            "[gemini]\nenabled = false\n[aider]\ncommand = \"aider\"\nicon = \"◇\"\n\
+             [claude]\ncommand = \"my-claude\"\n[nope]\nname = \"Nope\"\n",
+        )
+        .expect("tables");
+        let (registry, warnings) = AgentRegistry::with_overrides(&tables);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("agents.nope"), "{warnings:?}");
+        assert_eq!(
+            registry.ids().last(),
+            Some(&AgentId::new("aider")),
+            "added last"
+        );
+        assert_eq!(registry.find("aider").expect("added").icon, '◇');
+        assert!(registry.find("gemini").is_ok(), "still recognised");
+        let offered: Vec<&str> = registry.launchable().map(|d| d.id.as_str()).collect();
+        assert!(!offered.contains(&"gemini"), "{offered:?}");
+        assert!(offered.contains(&"aider"), "{offered:?}");
+        assert_eq!(registry.programs()["my-claude"], AgentId::new("claude"));
+        let (plain, none) = AgentRegistry::with_overrides(&BTreeMap::new());
+        assert_eq!((&plain, none.len()), (AgentRegistry::builtin(), 0));
     }
 
     #[test]

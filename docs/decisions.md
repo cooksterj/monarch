@@ -102,6 +102,15 @@ already says. Dates are when the decision was made.
   latest`), close enough with a pane per worktree; Amp documents neither a launch prompt nor a
   latest-thread resume, so it starts a new thread. Icon colours stay theme tokens (one per bundled
   agent, overridable) and are fixed mid-tone hues that read on dark and light themes alike.
+- **`[agents.<id>]` is a partial overlay, and the agents in effect are process-wide** (2026-12-01).
+  A table used to replace the built-in config whole, so setting `args` alone dropped the command;
+  now each field given replaces the bundled one's (quick answers merge by key), a new id with a
+  `command` adds an agent, and `enabled = false` hides one from the pickers but keeps it recognised.
+  Icons and names are looked up from many places (sidebar rows, notices, `--agent` parsing), so
+  the registry the config makes is installed once per process (`AgentRegistry::set_current`: the
+  CLI before parsing arguments, the client on every reload) rather than threaded through every
+  call; the server reads it once at start, as it does the rest of its config. Agent colours stay
+  theme tokens for bundled agents, with `color` for one of the user's.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`

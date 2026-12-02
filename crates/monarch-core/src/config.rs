@@ -3,6 +3,7 @@
 //! Each `[section]` is its own type in `config/`. Every field has a default,
 //! so an empty or missing file is a valid configuration.
 
+mod agent_override;
 mod agents;
 mod keys;
 mod loader;
@@ -17,8 +18,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::AgentId;
+use crate::{AgentId, AgentRegistry};
 
+pub use agent_override::AgentOverride;
 pub use agents::{AgentConfig, PROMPT, SESSION_ID};
 pub use keys::KeysConfig;
 pub use loader::{ConfigLoader, LoadedConfig};
@@ -30,7 +32,7 @@ pub use theme::ThemeConfig;
 pub use ui::UiConfig;
 
 /// The complete user configuration.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
     /// `[keys]`: prefix chord and binding preset.
@@ -39,28 +41,14 @@ pub struct Config {
     pub ui: UiConfig,
     /// `[theme]`: colour theme selection.
     pub theme: ThemeConfig,
-    /// `[agents.<id>]`: how to launch and resume each agent.
-    pub agents: BTreeMap<String, AgentConfig>,
+    /// `[agents.<id>]`: changes to the bundled agents, and new ones.
+    pub agents: BTreeMap<String, AgentOverride>,
     /// `[terminal]`: shell and scrollback for panes.
     pub terminal: TerminalConfig,
     /// `[projects]`: git worktree placement.
     pub projects: ProjectsConfig,
     /// `[session]`: session naming and restore behaviour.
     pub session: SessionConfig,
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            keys: KeysConfig::default(),
-            ui: UiConfig::default(),
-            theme: ThemeConfig::default(),
-            agents: AgentConfig::builtin(),
-            terminal: TerminalConfig::default(),
-            projects: ProjectsConfig::default(),
-            session: SessionConfig::default(),
-        }
-    }
 }
 
 impl Config {
@@ -71,25 +59,27 @@ impl Config {
         toml::to_string_pretty(&Self::default()).unwrap_or_default()
     }
 
-    /// How to launch `agent`: its `[agents.<id>]` table, or the built-in
-    /// one when the table is missing or names no command (the default,
-    /// for an agent the registry doesn't know).
+    /// The agents in effect: the bundled ones with the `[agents]` tables
+    /// laid over them.
     #[must_use]
-    pub fn agent(&self, agent: &AgentId) -> AgentConfig {
-        self.agents
-            .get(agent.as_str())
-            .filter(|config| !config.command.trim().is_empty())
-            .cloned()
-            .unwrap_or_else(|| AgentConfig::for_agent(agent))
+    pub fn registry(&self) -> AgentRegistry {
+        AgentRegistry::with_overrides(&self.agents).0
     }
 
-    /// Problems in the `[agents]` tables (each falls back to a built-in).
+    /// How to launch `agent` under this config (the default, with no
+    /// command, for an agent it doesn't know).
+    #[must_use]
+    pub fn agent(&self, agent: &AgentId) -> AgentConfig {
+        self.registry()
+            .get(agent)
+            .map(|def| def.launch.clone())
+            .unwrap_or_default()
+    }
+
+    /// What in the `[agents]` tables was ignored, and why.
     #[must_use]
     pub fn agent_warnings(&self) -> Vec<String> {
-        self.agents
-            .iter()
-            .flat_map(|(id, agent)| agent.warnings(id))
-            .collect()
+        AgentRegistry::with_overrides(&self.agents).1
     }
 }
 
@@ -111,24 +101,28 @@ mod tests {
     }
 
     #[test]
-    fn defaults_include_claude_and_codex() {
+    fn by_default_the_bundled_agents_are_in_effect() {
         let config = Config::default();
-        assert!(config.agents.contains_key("claude"));
-        assert!(config.agents.contains_key("codex"));
+        assert!(config.agents.is_empty(), "nothing changed");
+        assert_eq!(&config.registry(), AgentRegistry::builtin());
     }
 
     #[test]
-    fn agent_lookup_honours_the_table_and_falls_back() {
-        let mut config = Config::default();
-        config.agents.get_mut("claude").expect("claude").command = "my-claude".into();
-        assert_eq!(config.agent(&AgentId::new("claude")).command, "my-claude");
-        config.agents.get_mut("codex").expect("codex").command = String::new();
-        assert_eq!(
-            config.agent(&AgentId::new("codex")),
-            AgentConfig::for_agent(&AgentId::new("codex"))
-        );
-        config.agents.remove("claude");
-        assert_eq!(config.agent(&AgentId::new("claude")).command, "claude");
+    fn agent_lookup_honours_partial_tables() {
+        let config: Config = toml::from_str(
+            "[agents.claude]\nargs = [\"--model\", \"opus\"]\n[agents.codex]\ncommand = \"\"\n\
+             [agents.aider]\ncommand = \"aider\"\n",
+        )
+        .expect("config");
+        let claude = config.agent(&AgentId::new("claude"));
+        assert_eq!(claude.launch_argv(None), ["claude", "--model", "opus"]);
+        assert_eq!(config.agent(&AgentId::new("codex")).command, "codex");
+        assert_eq!(config.agent(&AgentId::new("aider")).command, "aider");
+        assert_eq!(config.agent(&AgentId::new("zed")), AgentConfig::default());
         assert_eq!(config.agent_warnings().len(), 1, "the empty command");
+        assert!(
+            !Config::default_toml().contains("[agents."),
+            "nothing to change"
+        );
     }
 }

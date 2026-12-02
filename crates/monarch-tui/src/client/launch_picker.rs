@@ -1,9 +1,7 @@
 //! The launch picker (`prefix A`): which agent to start in a new tab, each
 //! with the command `[agents.<id>]` runs for it.
 
-use std::collections::BTreeMap;
-
-use monarch_core::{Action, AgentConfig, AgentId, AgentRegistry, SESSION_ID};
+use monarch_core::{Action, AgentConfig, AgentDef, AgentId, AgentRegistry, SESSION_ID};
 
 use super::{LaunchStep, Picker, PickerItem, PickerStep};
 use crate::OverlayKey;
@@ -16,20 +14,20 @@ const NO_MATCH: &str = "no such agent";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchPicker {
     picker: Picker,
+    /// The agent on each row.
+    ids: Vec<AgentId>,
 }
 
 impl LaunchPicker {
-    /// A picker over every agent kind, showing the command each one runs
-    /// (`agents` is the `[agents.<id>]` config; a kind missing from it or
-    /// naming no command shows the built-in).
+    /// A picker over the agents on offer in `agents` (those not turned
+    /// off), showing the command each one runs.
     #[must_use]
-    pub fn new(agents: &BTreeMap<String, AgentConfig>) -> Self {
-        let items = AgentRegistry::builtin()
-            .ids()
-            .map(|kind| item(kind, &configured(agents, kind)))
-            .collect();
+    pub fn new(agents: &AgentRegistry) -> Self {
+        let defs: Vec<&AgentDef> = agents.launchable().collect();
+        let items = defs.iter().map(|def| item(def)).collect();
         Self {
             picker: Picker::new(TITLE, items).with_text(KEYS, NO_MATCH),
+            ids: defs.iter().map(|def| def.id.clone()).collect(),
         }
     }
 
@@ -47,27 +45,18 @@ impl LaunchPicker {
             PickerStep::Run(_) => self
                 .picker
                 .selected_index()
-                .and_then(|i| AgentRegistry::builtin().ids().nth(i).cloned())
+                .and_then(|i| self.ids.get(i).cloned())
                 .map_or(LaunchStep::Open, LaunchStep::Launch),
             PickerStep::Open | PickerStep::Answer(..) => LaunchStep::Open,
         }
     }
 }
 
-/// The config for `kind`, as `Config::agent` resolves it.
-fn configured(agents: &BTreeMap<String, AgentConfig>, kind: &AgentId) -> AgentConfig {
-    agents
-        .get(kind.as_str())
-        .filter(|agent| !agent.command.trim().is_empty())
-        .cloned()
-        .unwrap_or_else(|| AgentConfig::for_agent(kind))
-}
-
 /// A row: the agent's icon and name, with its command line at the right.
-fn item(kind: &AgentId, config: &AgentConfig) -> PickerItem {
+fn item(def: &AgentDef) -> PickerItem {
     PickerItem {
-        label: format!("{} {}", kind.icon(), kind.display_name()),
-        detail: command_line(config),
+        label: format!("{} {}", def.icon, def.name),
+        detail: command_line(&def.launch),
         // Never run: Enter is handled by row index.
         action: Action::LaunchAgent,
     }
@@ -91,6 +80,8 @@ fn command_line(config: &AgentConfig) -> String {
 
 #[cfg(test)]
 mod tests {
+    use monarch_core::AgentOverride;
+
     use super::*;
 
     fn rows(p: &LaunchPicker) -> Vec<(String, String)> {
@@ -102,7 +93,7 @@ mod tests {
 
     #[test]
     fn rows_show_each_agent_with_its_command() {
-        let p = LaunchPicker::new(&AgentConfig::builtin());
+        let p = LaunchPicker::new(AgentRegistry::builtin());
         assert_eq!(
             rows(&p),
             [
@@ -118,15 +109,42 @@ mod tests {
     }
 
     #[test]
-    fn a_configured_wrapper_shows_and_an_empty_command_falls_back() {
-        let mut agents = AgentConfig::builtin();
-        let claude = agents.get_mut("claude").expect("claude");
-        claude.command = "/opt/my-claude".into();
-        claude.args = vec!["--model".into(), "opus".into()];
-        agents.get_mut("codex").expect("codex").command = "  ".into();
-        let p = LaunchPicker::new(&agents);
-        let details: Vec<_> = rows(&p).into_iter().map(|(_, d)| d).collect();
-        assert_eq!(details[..2], ["/opt/my-claude --model opus", "codex"]);
+    fn the_users_agents_show_as_configured_and_turned_off_ones_dont() {
+        let table = |command: Option<&str>| AgentOverride {
+            command: command.map(str::to_owned),
+            ..AgentOverride::default()
+        };
+        let claude = AgentOverride {
+            args: Some(vec!["--model".into(), "opus".into()]),
+            ..table(Some("/opt/my-claude"))
+        };
+        let gemini = AgentOverride {
+            enabled: Some(false),
+            ..table(None)
+        };
+        let aider = AgentOverride {
+            name: Some("Aider".into()),
+            ..table(Some("aider"))
+        };
+        let tables = [("claude", claude), ("gemini", gemini), ("aider", aider)]
+            .map(|(id, t)| (id.to_owned(), t))
+            .into();
+        let (agents, _) = AgentRegistry::with_overrides(&tables);
+        let mut p = LaunchPicker::new(&agents);
+        let shown = rows(&p);
+        assert_eq!(shown[0].1, "/opt/my-claude --model opus");
+        assert!(
+            !shown.iter().any(|(l, _)| l.contains("Gemini")),
+            "{shown:?}"
+        );
+        assert_eq!(shown.last().map(|(l, _)| l.as_str()), Some("▸ Aider"));
+        for _ in 1..shown.len() {
+            p.key(OverlayKey::Down);
+        }
+        assert_eq!(
+            p.key(OverlayKey::Enter),
+            LaunchStep::Launch(AgentId::new("aider"))
+        );
     }
 
     #[test]
@@ -145,13 +163,13 @@ mod tests {
 
     #[test]
     fn enter_launches_the_highlighted_agent_and_esc_closes() {
-        let mut p = LaunchPicker::new(&AgentConfig::builtin());
+        let mut p = LaunchPicker::new(AgentRegistry::builtin());
         assert_eq!(p.key(OverlayKey::Down), LaunchStep::Open);
         assert_eq!(
             p.key(OverlayKey::Enter),
             LaunchStep::Launch(AgentId::new("codex"))
         );
-        let mut p = LaunchPicker::new(&AgentConfig::builtin());
+        let mut p = LaunchPicker::new(AgentRegistry::builtin());
         assert_eq!(
             p.key(OverlayKey::Enter),
             LaunchStep::Launch(AgentId::new("claude"))
@@ -161,14 +179,14 @@ mod tests {
 
     #[test]
     fn typing_narrows_and_enter_on_no_match_stays_open() {
-        let mut p = LaunchPicker::new(&AgentConfig::builtin());
+        let mut p = LaunchPicker::new(AgentRegistry::builtin());
         p.key(OverlayKey::Char('x'));
         assert_eq!(rows(&p).len(), 1, "only Codex has an x");
         assert_eq!(
             p.key(OverlayKey::Enter),
             LaunchStep::Launch(AgentId::new("codex"))
         );
-        let mut p = LaunchPicker::new(&AgentConfig::builtin());
+        let mut p = LaunchPicker::new(AgentRegistry::builtin());
         for c in "zz".chars() {
             p.key(OverlayKey::Char(c));
         }

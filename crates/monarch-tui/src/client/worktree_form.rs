@@ -8,10 +8,11 @@ use super::WorktreeStep;
 use crate::OverlayKey;
 
 /// What the new tab can run, in the order the form offers it: a shell,
-/// then each agent.
+/// then each agent on offer.
 #[must_use]
 pub fn worktree_choices() -> Vec<Option<AgentId>> {
-    let agents = AgentRegistry::builtin().ids().cloned().map(Some);
+    let registry = AgentRegistry::current();
+    let agents = registry.launchable().map(|def| Some(def.id.clone()));
     std::iter::once(None).chain(agents).collect()
 }
 
