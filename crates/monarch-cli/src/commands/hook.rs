@@ -78,6 +78,10 @@ fn report(cmd: HookCommand, env: &HookEnv, input: impl Read) -> anyhow::Result<(
             report_from_pane(cmd, env, input)
         }
         HookCommand::Codex => report_to_every_session(cmd, env, input),
+        // Monarch's plugin keeps the pane's environment only where OpenCode
+        // runs privately for that pane (`--standalone`).
+        HookCommand::OpenCode if env.pane.is_some() => report_from_pane(cmd, env, input),
+        HookCommand::OpenCode => report_to_every_session(cmd, env, input),
     }
 }
 
@@ -197,6 +201,24 @@ mod tests {
         assert!(
             report(HookCommand::Gemini, &env, &done[..]).is_err(),
             "sent: no socket"
+        );
+        let step = br#"{"type":"session.step.started","data":{}}"#;
+        assert!(
+            report(HookCommand::OpenCode, &env, &step[..]).is_ok(),
+            "never sent"
+        );
+        let done = br#"{"type":"session.execution.succeeded","data":{"sessionID":"s"}}"#;
+        assert!(
+            report(HookCommand::OpenCode, &env, &done[..]).is_err(),
+            "to the pane: no socket"
+        );
+        let shared = HookEnv {
+            sockets: vec!["/nonexistent/a.sock".into()],
+            ..HookEnv::default()
+        };
+        assert!(
+            report(HookCommand::OpenCode, &shared, &done[..]).is_ok(),
+            "to every session"
         );
         let shell = br#"{"hook_event_name":"Notification","notification_type":"shell_completed"}"#;
         assert!(

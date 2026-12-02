@@ -95,7 +95,7 @@ Monarch types into an agent only when it is at its prompt. Ask one that is worki
 
 ### Where agent state comes from
 
-Agents report their own state. `monarch setup` installs hooks for Claude Code, Codex, Gemini CLI and GitHub Copilot, backing up each file it edits. Other agents are recognised from terminal notifications and from what is on their screen.
+Agents report their own state. `monarch setup` installs hooks for Claude Code, Codex, Gemini CLI and GitHub Copilot, and a plugin for OpenCode, backing up each file it edits. Other agents are recognised from terminal notifications and from what is on their screen.
 
 <img src="docs/assets/signals.svg" width="560" alt="A diagram. Monarch learns an agent's state from three sources, most trusted first: the agent's own hooks, terminal notifications, and detection rules for 22 agents reading the screen. They resolve to one state per pane: working, blocked, idle, done, error or exited.">
 
@@ -262,7 +262,7 @@ The package is named `monarch-mux` because `monarch` was already taken; the bina
 **First run**
 
 ```sh
-monarch setup    # let Claude Code, Codex, Gemini CLI and Copilot report their state; installs the skill
+monarch setup    # let Claude Code, Codex, Gemini CLI, Copilot and OpenCode report their state; installs the skill
 monarch doctor   # check the whole setup, with a fix for anything missing
 monarch          # attach to the session `main`, starting it if needed
 ```

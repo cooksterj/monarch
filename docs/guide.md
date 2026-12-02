@@ -24,7 +24,7 @@ gesture or paste away from a program without the prefix first.
 Install it with Homebrew, the shell installer or from source (see the [README](../README.md#install)), then:
 
 ```sh
-monarch setup    # once: let Claude Code, Codex, Gemini CLI and Copilot report their state
+monarch setup    # once: let Claude Code, Codex, Gemini CLI, Copilot and OpenCode report their state
 monarch doctor   # check everything is in place
 monarch          # attach to the session named main, starting it if needed
 monarch concept  # or to a session of your own: here, concept
@@ -127,10 +127,17 @@ stay until they end. This needs the `SubagentStart` and `SubagentStop` hooks, wh
 install them (Codex then asks you to trust the new hooks in `/hooks`).
 
 States come from, in order of trust: the agent's own **hooks** (installed by `monarch setup`
-for Claude Code, Codex, Gemini CLI and GitHub Copilot; OpenCode, Cursor and Amp have none Monarch
-can use yet),
+for Claude Code, Codex, Gemini CLI and GitHub Copilot, and as a plugin for OpenCode; Cursor and
+Amp have none Monarch can use yet),
 terminal **notifications** the agent sends, and its **screen**, read with detection rules for
 about twenty agents. `monarch agent explain` shows each pane's state and where it came from.
+
+OpenCode normally runs every window's sessions in one shared background service, so Monarch's
+plugin can't tell which pane a session is in. Monarch matches it to the OpenCode pane working in
+the same directory. Two OpenCode panes in one directory can be told apart only after each has
+started a session; for an exact match from the start, run OpenCode privately per pane:
+`[agents.opencode] args = ["--standalone"]`. After `monarch setup`, restart the service once
+(`opencode service restart`) so it loads the plugin.
 
 **Start an agent** with `prefix A`: choose one of the agents above (each row shows the command
 `agents.<id>.command` runs) and it opens in a new tab in the focused pane's directory, as
@@ -490,7 +497,8 @@ terminal's colour support and running sessions, and prints a fix for anything wr
 runs it after `monarch setup`).
 
 - **An agent's state never changes.** Run `monarch setup`, then restart the agent: Gemini CLI
-  and Copilot read hooks only when they start. Codex asks you to trust new hooks in its `/hooks`
+  and Copilot read hooks only when they start, and OpenCode's background service loads plugins
+  when it starts (`opencode service restart`). Codex asks you to trust new hooks in its `/hooks`
   screen. `monarch agent explain p3` shows what Monarch
   last heard.
 - **Clicks do nothing.** Check that your terminal's own mouse reporting is on (iTerm2 toggles it
