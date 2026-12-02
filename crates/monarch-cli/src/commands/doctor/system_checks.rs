@@ -168,6 +168,8 @@ mod tests {
                 claude: "/h/.claude".into(),
                 codex: "/h/.codex".into(),
                 agents: "/h/.agents".into(),
+                gemini: "/h/.gemini".into(),
+                copilot: "/h/.copilot".into(),
                 program: "/opt/bin/monarch".into(),
                 stamp: 0,
             },

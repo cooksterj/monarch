@@ -45,9 +45,11 @@ publishing stays off (`git_only`) until the user decides otherwise.
    from a registry of bundled TOML definitions: Claude Code, Codex, Gemini CLI, OpenCode, Cursor,
    GitHub Copilot and Amp, each with its own icon and colour; `[agents.<id>]` changes any of them
    field by field, turns one off (`enabled = false`) or adds your own; `prefix A`, `prefix N` and
-   ask offer only the agents found on the server's `PATH`. Next: hooks for agents that have them,
-   through one event format and an adapter each, and the other detected agents (Qwen, Kiro, Cline,
-   Grok, Droid, Kimi, …) as asked for.
+   ask offer only the agents found on the server's `PATH`; Gemini CLI and Copilot report through
+   hooks (`monarch setup`). Next: OpenCode 2 and Amp, whose only hooks are TypeScript plugins
+   (OpenCode's run in a shared background server without the pane's environment, so its reports
+   need placing like Codex's); Cursor once its CLI fires user-level hooks reliably; and the other
+   detected agents (Qwen, Kiro, Cline, Grok, Droid, Kimi, …) as asked for.
 2. **Mouse selection in the file viewer**: drag to select lines, as `V` does.
 3. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").

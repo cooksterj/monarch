@@ -43,6 +43,9 @@ impl ConfigFile {
             }
             None => None,
         };
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        }
         let temp = sibling(path, "monarch-tmp");
         fs::write(&temp, text).with_context(|| format!("writing {}", temp.display()))?;
         if let Ok(meta) = fs::metadata(path) {

@@ -15,7 +15,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::Context;
 
 use crate::setup::{
-    Change, ChangeKind, ClaudeSettings, CodexConfig, ConfigFile, HookConfig, HookLine, SkillFile,
+    Change, ChangeKind, ClaudeSettings, CodexConfig, ConfigFile, CopilotHooks, HookConfig,
+    HookLine, SkillFile,
 };
 use crate::{HookCommand, SetupArgs};
 
@@ -29,6 +30,10 @@ pub(crate) struct SetupEnv {
     /// The shared agents directory (`~/.agents`), where Codex finds
     /// skills.
     pub agents: PathBuf,
+    /// Gemini CLI's directory (`~/.gemini`).
+    pub gemini: PathBuf,
+    /// Copilot CLI's home (`~/.copilot`).
+    pub copilot: PathBuf,
     /// What hooks run: `monarch` when that is this binary, else its path.
     pub program: PathBuf,
     /// Distinguishes this run's backups.
@@ -36,12 +41,14 @@ pub(crate) struct SetupEnv {
 }
 
 impl SetupEnv {
-    /// Reads `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PATH` and this
-    /// binary's location.
+    /// Reads `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`,
+    /// `PATH` and this binary's location.
     pub fn from_env() -> Self {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let dir = |var: &str, default: &str| {
-            std::env::var_os(var).map_or_else(|| home.join(default), PathBuf::from)
+            // Set but empty counts as unset.
+            let set = std::env::var_os(var).filter(|v| !v.is_empty());
+            set.map_or_else(|| home.join(default), PathBuf::from)
         };
         let exe = std::env::current_exe()
             .and_then(|p| p.canonicalize())
@@ -51,6 +58,8 @@ impl SetupEnv {
             claude: dir("CLAUDE_CONFIG_DIR", ".claude"),
             codex: dir("CODEX_HOME", ".codex"),
             agents: home.join(".agents"),
+            gemini: home.join(".gemini"),
+            copilot: dir("COPILOT_HOME", ".copilot"),
             program: program(&exe, std::env::var_os("PATH").as_deref()),
             stamp: stamp.map_or(0, |d| d.as_secs()),
         }
@@ -61,14 +70,19 @@ impl SetupEnv {
         match agent {
             HookCommand::Claude => (&self.claude, self.claude.join("settings.json")),
             HookCommand::Codex => (&self.codex, self.codex.join("config.toml")),
+            HookCommand::Gemini => (&self.gemini, self.gemini.join("settings.json")),
+            // A file of Monarch's own among the user-level hook files.
+            HookCommand::Copilot => (&self.copilot, self.copilot.join("hooks/monarch.json")),
         }
     }
 
-    /// The directory `agent` finds user skills in.
-    pub(crate) fn skills(&self, agent: HookCommand) -> PathBuf {
+    /// The directory `agent` finds user skills in; `None` for agents
+    /// Monarch doesn't install its skill for.
+    pub(crate) fn skills(&self, agent: HookCommand) -> Option<PathBuf> {
         match agent {
-            HookCommand::Claude => self.claude.join("skills"),
-            HookCommand::Codex => self.agents.join("skills"),
+            HookCommand::Claude => Some(self.claude.join("skills")),
+            HookCommand::Codex => Some(self.agents.join("skills")),
+            HookCommand::Gemini | HookCommand::Copilot => None,
         }
     }
 }
@@ -136,14 +150,21 @@ fn setup_agent(
         if let Some(backup) = file.replace(&config.render(), env.stamp)? {
             writeln!(out, "  backup     {}", backup.display())?;
         }
-        if agent == HookCommand::Codex && !args.uninstall {
-            writeln!(
-                out,
-                "  Codex asks you to trust new or changed hooks: open /hooks in Codex."
-            )?;
+        if !args.uninstall {
+            after_install(agent, out)?;
         }
     }
     setup_skill(agent, args, env, out)
+}
+
+/// What the user does next for `agent`'s new hooks to run.
+fn after_install(agent: HookCommand, out: &mut dyn Write) -> std::io::Result<()> {
+    let note = match agent {
+        HookCommand::Codex => "Codex asks you to trust new or changed hooks: open /hooks in Codex.",
+        HookCommand::Gemini | HookCommand::Copilot => "Restart it: hooks are read when it starts.",
+        HookCommand::Claude => return Ok(()),
+    };
+    writeln!(out, "  {note}")
 }
 
 /// Installs, updates or removes Monarch's skill for `agent`.
@@ -153,7 +174,10 @@ fn setup_skill(
     env: &SetupEnv,
     out: &mut dyn Write,
 ) -> anyhow::Result<()> {
-    let skill = SkillFile::read(&env.skills(agent))?;
+    let Some(dir) = env.skills(agent) else {
+        return Ok(());
+    };
+    let skill = SkillFile::read(&dir)?;
     let kind = skill.plan(args.uninstall);
     if args.uninstall && kind == ChangeKind::Unchanged {
         return Ok(());
@@ -187,8 +211,10 @@ pub(crate) fn plan(agent: HookCommand, env: &SetupEnv) -> anyhow::Result<Option<
 
 fn parse(agent: HookCommand, text: Option<&str>) -> anyhow::Result<Box<dyn HookConfig>> {
     Ok(match agent {
-        HookCommand::Claude => Box::new(ClaudeSettings::parse(text)?),
+        // Gemini CLI's settings take Claude Code's hooks shape.
+        HookCommand::Claude | HookCommand::Gemini => Box::new(ClaudeSettings::parse(text)?),
         HookCommand::Codex => Box::new(CodexConfig::parse(text)?),
+        HookCommand::Copilot => Box::new(CopilotHooks::parse(text)?),
     })
 }
 
@@ -223,6 +249,8 @@ mod tests {
             claude: home.join(".claude"),
             codex: home.join(".codex"),
             agents: home.join(".agents"),
+            gemini: home.join(".gemini"),
+            copilot: home.join(".copilot"),
             program: PathBuf::from("/opt/monarch"),
             stamp: 1,
         }
@@ -232,6 +260,38 @@ mod tests {
         let mut out = Vec::new();
         let code = run(args, env, &mut out).expect("runs");
         (String::from_utf8(out).expect("utf8"), code)
+    }
+
+    #[test]
+    fn gemini_and_copilot_get_hooks_and_no_skill() {
+        let home = tempfile::tempdir().expect("dir");
+        let env = env(home.path());
+        fs::create_dir(&env.gemini).expect("gemini dir");
+        fs::create_dir(&env.copilot).expect("copilot dir");
+        let (text, code) = run_with(SetupArgs::default(), &env);
+        assert_eq!(code, ExitCode::SUCCESS, "{text}");
+        assert!(text.contains("Restart it"), "{text}");
+        let gemini = fs::read_to_string(env.gemini.join("settings.json")).expect("written");
+        let gemini: serde_json::Value = serde_json::from_str(&gemini).expect("json");
+        let hook = &gemini["hooks"]["AfterAgent"][0]["hooks"][0];
+        assert_eq!(
+            (hook["command"].as_str(), hook["timeout"].as_u64()),
+            (Some("/opt/monarch hook gemini"), Some(5000))
+        );
+        let copilot = fs::read_to_string(env.copilot.join("hooks/monarch.json")).expect("written");
+        assert!(
+            copilot.contains("\"/opt/monarch hook copilot\""),
+            "{copilot}"
+        );
+        assert!(!text.contains("skill"), "no skill for either: {text}");
+        let (undo, _) = run_with(
+            SetupArgs {
+                uninstall: true,
+                ..SetupArgs::default()
+            },
+            &env,
+        );
+        assert!(undo.contains("removed"), "{undo}");
     }
 
     #[test]

@@ -112,6 +112,8 @@ mod tests {
                 claude: a.path().join(".claude"),
                 codex: a.path().join(".codex"),
                 agents: a.path().join(".agents"),
+                gemini: a.path().join(".gemini"),
+                copilot: a.path().join(".copilot"),
                 program: "monarch".into(),
                 stamp: 0,
             },

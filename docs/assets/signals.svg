@@ -14,7 +14,7 @@
   <circle cx="48" cy="164" r="7" fill="#e8761b" opacity=".7"/>
   <circle cx="48" cy="238" r="5" fill="#e8761b" opacity=".45"/>
   <text class="h" x="78" y="90">The agent's own hooks</text>
-  <text class="s" x="78" y="118">Claude Code and Codex report as they work.</text>
+  <text class="s" x="78" y="118">Claude Code, Codex, Gemini and Copilot report.</text>
   <text class="h" x="78" y="164">Terminal notifications</text>
   <text class="s" x="78" y="192">OSC 9, 99 and 777, which agents already send.</text>
   <text class="h" x="78" y="238">The screen</text>

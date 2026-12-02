@@ -117,6 +117,16 @@ already says. Dates are when the decision was made.
   attach (`ServerMsg::Agents`, wire 27) rather than on every picker open; installing an agent
   then needs a server restart, as config changes to agents already do. Until a client hears, it
   offers every agent.
+- **Other agents' hooks are translated into Claude Code's payload, not given their own mapping**
+  (2026-12-01). One mapping from events to states stays the source of truth; each agent gets a
+  small dialect (`hook_dialect.rs`) that renames its events and tools and drops what isn't the
+  user's business. Copilot CLI's PascalCase events already send Claude Code's fields, so it needs
+  only a filter (no `shell_completed` notices) and a hooks file of Monarch's own
+  (`~/.copilot/hooks/monarch.json`, so a mistake there can't disable the user's other hooks).
+  Gemini CLI's `settings.json` takes Claude Code's hooks shape (timeouts in ms), and its hooks
+  always print `{}`, because Gemini shows a hook's stderr when stdout is empty. OpenCode 2 and Amp
+  only offer TypeScript plugins, and Cursor's CLI doesn't reliably load user-level hooks or send
+  a stop or permission event, so their screens stay the source for now.
 - **Codex hook reports carry no pane; the server places them** (2026-10-24). Codex runs hooks in one
   shared `codex app-server` whose environment belongs to whichever pane started it, so `monarch
   hook codex` offers the report to every session, which matches it by session id, then by a `codex`
