@@ -47,6 +47,42 @@ impl<'a> DoctorReport<'a> {
         writeln!(out, "  {}", self.tally(findings))
     }
 
+    /// Only what needs attention, then a one-line verdict on all of
+    /// `findings`: for after `monarch setup`, whose report already shows
+    /// each agent.
+    ///
+    /// # Errors
+    /// `out` can't be written.
+    pub fn write_quiet(&self, findings: &[Finding], out: &mut dyn Write) -> io::Result<()> {
+        writeln!(out)?;
+        let attention = findings.iter().filter(|f| f.status >= Status::Warn);
+        for finding in attention {
+            self.row(finding, out)?;
+        }
+        writeln!(out, "  {}", self.verdict(findings))
+    }
+
+    /// `✓ doctor: everything is in place`, or what needs fixing.
+    fn verdict(&self, findings: &[Finding]) -> String {
+        let count = |s: Status| findings.iter().filter(|f| f.status == s).count();
+        let (failed, warned) = (count(Status::Fail), count(Status::Warn));
+        let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+        let (worst, text) = match (failed, warned) {
+            (0, 0) => (Status::Ok, "doctor: everything is in place".to_owned()),
+            (0, w) => (
+                Status::Warn,
+                format!("doctor: {}; the rest is in place", plural(w, "warning")),
+            ),
+            (f, 0) => (Status::Fail, format!("doctor: {f} to fix")),
+            (f, w) => (
+                Status::Fail,
+                format!("doctor: {f} to fix, {}", plural(w, "warning")),
+            ),
+        };
+        let hint = self.painter.dim("(`monarch doctor` for the full report)");
+        format!("{} {text}  {hint}", self.mark(worst))
+    }
+
     /// One finding, and its fix below it when there is something to fix.
     fn row(&self, f: &Finding, out: &mut dyn Write) -> io::Result<()> {
         let p = self.painter;
@@ -153,6 +189,37 @@ mod tests {
             ]
         );
         assert!(text.starts_with("  🦋 monarch doctor"), "{text}");
+    }
+
+    #[test]
+    fn quiet_shows_only_what_needs_attention() {
+        let findings = [
+            Finding::new(Status::Ok, "git", "2.50"),
+            Finding::new(Status::Note, "sessions", "none"),
+            Finding::new(Status::Warn, "monarch", "not on PATH").fix("add it"),
+        ];
+        let painter = Painter::plain();
+        let shown = [findings[2].clone()];
+        let mut out = Vec::new();
+        DoctorReport::new(&painter, &shown)
+            .write_quiet(&findings, &mut out)
+            .expect("writes");
+        let text = String::from_utf8(out).expect("utf8");
+        assert_eq!(
+            text,
+            "\n    ! monarch  not on PATH\n\
+             \x20              → add it\n\
+             \x20 ! doctor: 1 warning; the rest is in place  (`monarch doctor` for the full report)\n"
+        );
+        let mut out = Vec::new();
+        DoctorReport::new(&painter, &[])
+            .write_quiet(&findings[..2], &mut out)
+            .expect("writes");
+        let clear = String::from_utf8(out).expect("utf8");
+        assert!(
+            clear.starts_with("\n  ✓ doctor: everything is in place"),
+            "{clear}"
+        );
     }
 
     #[test]
