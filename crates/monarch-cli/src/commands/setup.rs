@@ -6,7 +6,8 @@
 //! remembers which hooks the user trusted), wrong paths are fixed in
 //! place and duplicates dropped. Every write is preceded by a backup.
 
-use std::collections::BTreeMap;
+mod setup_report;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -14,6 +15,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 
+use self::setup_report::SetupReport;
+use crate::paint::Painter;
 use crate::setup::{
     Change, ChangeKind, ClaudeSettings, CodexConfig, ConfigFile, CopilotHooks, HookConfig,
     HookLine, SkillFile,
@@ -104,37 +107,35 @@ fn program(exe: &Path, path: Option<&std::ffi::OsStr>) -> PathBuf {
 pub(crate) fn run(
     args: SetupArgs,
     env: &SetupEnv,
+    painter: &Painter,
     out: &mut dyn Write,
 ) -> anyhow::Result<ExitCode> {
-    if args.dry_run {
-        writeln!(out, "Dry run: nothing is written.")?;
-    }
-    let mut code = ExitCode::SUCCESS;
+    let mut report = SetupReport::new(painter, out, args);
+    report.start()?;
     for agent in HookCommand::ALL {
-        if let Err(e) = setup_agent(agent, args, env, out) {
-            writeln!(out, "{}: {e:#}", agent.title())?;
-            code = ExitCode::FAILURE;
+        if let Err(e) = setup_agent(agent, args, env, &mut report) {
+            report.failed(&format!("{e:#}"))?;
         }
     }
-    Ok(code)
+    Ok(if report.finish()? {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 fn setup_agent(
     agent: HookCommand,
     args: SetupArgs,
     env: &SetupEnv,
-    out: &mut dyn Write,
+    report: &mut SetupReport<'_>,
 ) -> anyhow::Result<()> {
     let (dir, path) = env.files(agent);
     if !dir.is_dir() {
-        writeln!(
-            out,
-            "{}: not installed ({} not found), skipped",
-            agent.title(),
-            dir.display()
-        )?;
+        report.absent(agent, dir)?;
         return Ok(());
     }
+    report.agent(agent, &path)?;
     let file = ConfigFile::read(&path)?;
     let mut config =
         parse(agent, file.text.as_deref()).with_context(|| path.display().to_string())?;
@@ -143,28 +144,33 @@ fn setup_agent(
     } else {
         config.install(&HookLine::new(&env.program, agent))
     };
-    writeln!(out, "{} ({})", agent.title(), path.display())?;
-    report(&changes, args, out)?;
+    report.changes(&changes)?;
     let edited = changes.iter().any(|c| c.kind.edits());
-    if edited && !args.dry_run {
-        if let Some(backup) = file.replace(&config.render(), env.stamp)? {
-            writeln!(out, "  backup     {}", backup.display())?;
-        }
-        if !args.uninstall {
-            after_install(agent, out)?;
-        }
+    if edited
+        && !args.dry_run
+        && let Some(backup) = file.replace(&config.render(), env.stamp)?
+    {
+        report.backup(&backup)?;
     }
-    setup_skill(agent, args, env, out)
+    setup_skill(agent, args, env, report)?;
+    let installed = edited && !args.dry_run && !args.uninstall;
+    match after_install(agent).filter(|_| installed) {
+        Some(note) => Ok(report.note(note)?),
+        None => Ok(()),
+    }
 }
 
 /// What the user does next for `agent`'s new hooks to run.
-fn after_install(agent: HookCommand, out: &mut dyn Write) -> std::io::Result<()> {
-    let note = match agent {
-        HookCommand::Codex => "Codex asks you to trust new or changed hooks: open /hooks in Codex.",
-        HookCommand::Gemini | HookCommand::Copilot => "Restart it: hooks are read when it starts.",
-        HookCommand::Claude => return Ok(()),
-    };
-    writeln!(out, "  {note}")
+fn after_install(agent: HookCommand) -> Option<&'static str> {
+    match agent {
+        HookCommand::Codex => {
+            Some("Codex asks you to trust new or changed hooks: open /hooks in Codex")
+        }
+        HookCommand::Gemini | HookCommand::Copilot => {
+            Some("restart it: hooks are read when it starts")
+        }
+        HookCommand::Claude => None,
+    }
 }
 
 /// Installs, updates or removes Monarch's skill for `agent`.
@@ -172,7 +178,7 @@ fn setup_skill(
     agent: HookCommand,
     args: SetupArgs,
     env: &SetupEnv,
-    out: &mut dyn Write,
+    report: &mut SetupReport<'_>,
 ) -> anyhow::Result<()> {
     let Some(dir) = env.skills(agent) else {
         return Ok(());
@@ -182,13 +188,12 @@ fn setup_skill(
     if args.uninstall && kind == ChangeKind::Unchanged {
         return Ok(());
     }
-    let verb = kind.verb(args.dry_run);
-    writeln!(out, "  {verb:<10} skill {}", skill.path().display())?;
+    report.skill(kind, skill.path())?;
     if kind.edits()
         && !args.dry_run
         && let Some(backup) = skill.apply(kind, env.stamp)?
     {
-        writeln!(out, "  backup     {}", backup.display())?;
+        report.backup(&backup)?;
     }
     Ok(())
 }
@@ -218,26 +223,6 @@ fn parse(agent: HookCommand, text: Option<&str>) -> anyhow::Result<Box<dyn HookC
     })
 }
 
-/// One line per outcome, naming its events.
-fn report(changes: &[Change], args: SetupArgs, out: &mut dyn Write) -> std::io::Result<()> {
-    if changes.is_empty() {
-        return writeln!(out, "  no Monarch hooks");
-    }
-    let mut by_kind: BTreeMap<ChangeKind, Vec<&str>> = BTreeMap::new();
-    for change in changes {
-        by_kind.entry(change.kind).or_default().push(&change.event);
-    }
-    for (kind, events) in by_kind {
-        writeln!(
-            out,
-            "  {:<10} {}",
-            kind.verb(args.dry_run),
-            events.join(", ")
-        )?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -258,7 +243,7 @@ mod tests {
 
     fn run_with(args: SetupArgs, env: &SetupEnv) -> (String, ExitCode) {
         let mut out = Vec::new();
-        let code = run(args, env, &mut out).expect("runs");
+        let code = run(args, env, &Painter::plain(), &mut out).expect("runs");
         (String::from_utf8(out).expect("utf8"), code)
     }
 
@@ -270,7 +255,7 @@ mod tests {
         fs::create_dir(&env.copilot).expect("copilot dir");
         let (text, code) = run_with(SetupArgs::default(), &env);
         assert_eq!(code, ExitCode::SUCCESS, "{text}");
-        assert!(text.contains("Restart it"), "{text}");
+        assert!(text.contains("restart it"), "{text}");
         let gemini = fs::read_to_string(env.gemini.join("settings.json")).expect("written");
         let gemini: serde_json::Value = serde_json::from_str(&gemini).expect("json");
         let hook = &gemini["hooks"]["AfterAgent"][0]["hooks"][0];
@@ -302,11 +287,11 @@ mod tests {
         let (text, code) = run_with(SetupArgs::default(), &env);
         assert_eq!(code, ExitCode::SUCCESS);
         assert!(
-            text.contains("  added      SessionStart, UserPromptSubmit"),
+            text.contains("+ added        13 hooks\n          SessionStart, UserPromptSubmit"),
             "{text}"
         );
-        assert!(text.contains("Codex: not installed"), "{text}");
-        assert!(text.contains("  added      skill "), "{text}");
+        assert!(text.contains("Codex           not installed"), "{text}");
+        assert!(text.contains("+ added        skill "), "{text}");
         assert!(env.claude.join("skills/monarch/SKILL.md").is_file());
         assert!(
             !env.agents.exists(),
@@ -315,8 +300,8 @@ mod tests {
         let written = fs::read_to_string(env.claude.join("settings.json")).expect("written");
         assert!(written.contains("\"command\": \"/opt/monarch hook claude\""));
         let (again, _) = run_with(SetupArgs::default(), &env);
-        assert!(again.contains("  unchanged  SessionStart"), "{again}");
-        assert!(again.contains("  unchanged  skill "), "{again}");
+        assert!(again.contains("= unchanged    13 hooks"), "{again}");
+        assert!(again.contains("= unchanged    skill "), "{again}");
         assert!(!again.contains("backup"), "nothing written: {again}");
     }
 
@@ -334,7 +319,7 @@ mod tests {
             text.contains("would add") && !env.codex.join("config.toml").exists(),
             "{text}"
         );
-        assert!(text.contains("  would add  skill "), "{text}");
+        assert!(text.contains("+ would add    skill "), "{text}");
         assert!(!env.agents.exists(), "a dry run writes no skill");
         let (text, _) = run_with(SetupArgs::default(), &env);
         assert!(text.contains("open /hooks in Codex"), "{text}");
@@ -347,7 +332,7 @@ mod tests {
             text.contains("removed") && text.contains("config.toml.monarch-backup-1"),
             "{text}"
         );
-        assert!(text.contains("  removed    skill "), "{text}");
+        assert!(text.contains("− removed      skill "), "{text}");
         assert!(!env.agents.join("skills/monarch").exists(), "skill removed");
         assert_eq!(
             fs::read_to_string(env.codex.join("config.toml")).expect("file"),
@@ -365,7 +350,10 @@ mod tests {
         let (text, code) = run_with(SetupArgs::default(), &env);
         assert_eq!(code, ExitCode::FAILURE);
         assert!(text.contains("settings.json: not valid JSON"), "{text}");
-        assert!(text.contains("Codex ("), "Codex still set up: {text}");
+        assert!(
+            text.contains("+ added        11 hooks"),
+            "Codex still set up: {text}"
+        );
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! One line of `monarch doctor`'s report.
 
-use super::Status;
+use monarch_core::AgentId;
+
+use super::{Section, Status};
 
 /// What a check found, and how to fix it when there is something to fix.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +15,10 @@ pub(crate) struct Finding {
     pub text: String,
     /// A command or step that fixes it.
     pub fix: Option<String>,
+    /// The group it is reported in.
+    pub section: Section,
+    /// The agent it is about, whose icon leads its line.
+    pub agent: Option<AgentId>,
 }
 
 impl Finding {
@@ -23,6 +29,23 @@ impl Finding {
             topic: topic.into(),
             text: text.into(),
             fix: None,
+            section: Section::default(),
+            agent: None,
+        }
+    }
+
+    /// The same finding, reported in `section`.
+    #[must_use]
+    pub fn within(self, section: Section) -> Self {
+        Self { section, ..self }
+    }
+
+    /// The same finding, about `agent`.
+    #[must_use]
+    pub fn about(self, agent: AgentId) -> Self {
+        Self {
+            agent: Some(agent),
+            ..self
         }
     }
 
@@ -47,5 +70,10 @@ mod tests {
         let fixed = found.fix("install git");
         assert_eq!(fixed.fix.as_deref(), Some("install git"));
         assert_eq!(fixed.topic, "git");
+        let placed = fixed.within(Section::Agents).about(AgentId::new("codex"));
+        assert_eq!(
+            (placed.section, placed.agent),
+            (Section::Agents, Some(AgentId::new("codex")))
+        );
     }
 }
