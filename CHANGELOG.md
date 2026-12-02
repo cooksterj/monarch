@@ -10,6 +10,28 @@ they need polishing.
 
 ## [Unreleased]
 
+## [0.1.10](https://github.com/cooksterj/monarch/compare/v0.1.9...v0.1.10) - 2026-12-02
+
+### Added
+
+- *(cli)* monarch doctor --quiet, which just install runs after setup ([#200](https://github.com/cooksterj/monarch/pull/200))
+- *(cli)* monarch setup and doctor reports in the theme's colours ([#199](https://github.com/cooksterj/monarch/pull/199))
+- *(agents)* Gemini CLI and GitHub Copilot report their state through hooks ([#198](https://github.com/cooksterj/monarch/pull/198))
+- *(agents)* prefix A, prefix N and ask offer only the agents installed where the server runs ([#197](https://github.com/cooksterj/monarch/pull/197))
+- *(agents)* [agents.<id>] changes agents field by field, turns them off or adds your own ([#196](https://github.com/cooksterj/monarch/pull/196))
+- *(agents)* Gemini CLI, OpenCode, Cursor, GitHub Copilot and Amp, each with its own icon ([#194](https://github.com/cooksterj/monarch/pull/194))
+- *(ask)* the right-click menu offers to ask about the selection ([#191](https://github.com/cooksterj/monarch/pull/191))
+- *(tui)* the status line marks tabs with a waiting agent and counts them ([#190](https://github.com/cooksterj/monarch/pull/190))
+- *(ask)* a screen selection found in the checkout is quoted as path:lines ([#186](https://github.com/cooksterj/monarch/pull/186))
+
+### Other
+
+- *(roadmap)* plan a waiting-on-background-work state for agents whose shells still run ([#195](https://github.com/cooksterj/monarch/pull/195))
+- *(core)* agents are AgentIds from a registry of bundled definitions ([#193](https://github.com/cooksterj/monarch/pull/193))
+- *(ask)* drop the right-click ask from the context menu ([#192](https://github.com/cooksterj/monarch/pull/192))
+- *(roadmap)* plan better review diffs after the mouse and sub-agent slices ([#189](https://github.com/cooksterj/monarch/pull/189))
+- *(readme)* point the latest release at v0.1.9 ([#184](https://github.com/cooksterj/monarch/pull/184))
+
 ## [0.1.9](https://github.com/cooksterj/monarch/compare/v0.1.8...v0.1.9) - 2026-11-23
 
 ### Added
