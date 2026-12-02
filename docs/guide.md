@@ -24,7 +24,7 @@ gesture or paste away from a program without the prefix first.
 Install it with Homebrew, the shell installer or from source (see the [README](../README.md#install)), then:
 
 ```sh
-monarch setup    # once: let Claude Code and Codex report their state, install the skill
+monarch setup    # once: let Claude Code, Codex, Gemini CLI and Copilot report their state
 monarch doctor   # check everything is in place
 monarch          # attach to the session named main, starting it if needed
 monarch concept  # or to a session of your own: here, concept
@@ -126,7 +126,9 @@ stay until they end. This needs the `SubagentStart` and `SubagentStop` hooks, wh
 `monarch setup` installs. If your rows never leave Working, re-run it: older releases didn't
 install them (Codex then asks you to trust the new hooks in `/hooks`).
 
-States come from, in order of trust: the agent's own **hooks** (installed by `monarch setup`),
+States come from, in order of trust: the agent's own **hooks** (installed by `monarch setup`
+for Claude Code, Codex, Gemini CLI and GitHub Copilot; OpenCode, Cursor and Amp have none Monarch
+can use yet),
 terminal **notifications** the agent sends, and its **screen**, read with detection rules for
 about twenty agents. `monarch agent explain` shows each pane's state and where it came from.
 
@@ -485,8 +487,9 @@ refuses the pane it runs in.
 `monarch doctor` checks the binary on `PATH`, the config, each agent's hooks and skill, git, the
 terminal's colour support and running sessions, and prints a fix for anything wrong.
 
-- **An agent's state never changes.** Run `monarch setup`, then restart the agent. Codex asks
-  you to trust new hooks in its `/hooks` screen. `monarch agent explain p3` shows what Monarch
+- **An agent's state never changes.** Run `monarch setup`, then restart the agent: Gemini CLI
+  and Copilot read hooks only when they start. Codex asks you to trust new hooks in its `/hooks`
+  screen. `monarch agent explain p3` shows what Monarch
   last heard.
 - **Clicks do nothing.** Check that your terminal's own mouse reporting is on (iTerm2 toggles it
   per tab with `Cmd-Opt-R`), and that `prefix m` hasn't turned Monarch's off.

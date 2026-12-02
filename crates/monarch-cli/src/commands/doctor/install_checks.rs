@@ -102,18 +102,20 @@ pub(super) fn skills(env: &DoctorEnv) -> Vec<Finding> {
     HookCommand::ALL
         .into_iter()
         .filter(|agent| env.setup.files(*agent).0.is_dir())
-        .map(|agent| skill(agent, env))
+        .filter_map(|agent| skill(agent, env))
         .collect()
 }
 
-fn skill(agent: HookCommand, env: &DoctorEnv) -> Finding {
+/// `agent`'s skill, when Monarch installs one for it.
+fn skill(agent: HookCommand, env: &DoctorEnv) -> Option<Finding> {
     let topic = format!("{} skill", agent.title());
-    let Ok(skill) = SkillFile::read(&env.setup.skills(agent)) else {
-        let text = format!("{} can't be read", env.setup.skills(agent).display());
-        return Finding::new(Status::Warn, topic, text);
+    let dir = env.setup.skills(agent)?;
+    let Ok(skill) = SkillFile::read(&dir) else {
+        let text = format!("{} can't be read", dir.display());
+        return Some(Finding::new(Status::Warn, topic, text));
     };
     let path = skill.path().display().to_string();
-    match skill.plan(false) {
+    Some(match skill.plan(false) {
         ChangeKind::Unchanged => Finding::new(Status::Ok, topic, format!("installed at {path}")),
         ChangeKind::Added => Finding::new(Status::Warn, topic, "not installed")
             .fix("monarch setup installs it, so agents can use Monarch"),
@@ -123,7 +125,7 @@ fn skill(agent: HookCommand, env: &DoctorEnv) -> Finding {
             format!("{path} differs from this version's"),
         )
         .fix("monarch setup updates it (and backs up your copy)"),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -139,6 +141,8 @@ mod tests {
                 claude: home.join(".claude"),
                 codex: home.join(".codex"),
                 agents: home.join(".agents"),
+                gemini: home.join(".gemini"),
+                copilot: home.join(".copilot"),
                 program: "/opt/monarch".into(),
                 stamp: 0,
             },

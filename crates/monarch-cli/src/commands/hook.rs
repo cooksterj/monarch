@@ -6,8 +6,8 @@
 //! on stderr with a successful exit (a failing hook would interrupt the
 //! agent).
 //!
-//! Claude Code runs hooks inside the pane, so its environment names the
-//! pane and socket. Codex runs them in a shared background process whose
+//! Claude Code, Gemini CLI and Copilot CLI run hooks inside the pane, so
+//! their environment names the pane and socket. Codex runs them in a shared background process whose
 //! environment belongs to whichever pane started it, so a Codex report
 //! names no pane and goes to every session; the one with a Codex pane in
 //! that directory (or that session) takes it.
@@ -22,7 +22,7 @@ use monarch_server::SocketPath;
 use serde_json::Value;
 
 use crate::HookCommand;
-use crate::hook::{AgentHook, ApiClient};
+use crate::hook::{AgentHook, ApiClient, HookDialect};
 
 /// Largest hook input read; tool inputs (a whole file for `Write`) can be
 /// big, and anything past this is not needed for a report.
@@ -65,12 +65,18 @@ pub(crate) fn run(cmd: HookCommand, env: &HookEnv, input: impl Read) -> ExitCode
     if let Err(e) = report(cmd, env, input) {
         eprintln!("monarch hook: {e:#}");
     }
+    let answer = HookDialect(cmd).output();
+    if !answer.is_empty() {
+        println!("{answer}");
+    }
     ExitCode::SUCCESS
 }
 
 fn report(cmd: HookCommand, env: &HookEnv, input: impl Read) -> anyhow::Result<()> {
     match cmd {
-        HookCommand::Claude => report_from_pane(cmd, env, input),
+        HookCommand::Claude | HookCommand::Gemini | HookCommand::Copilot => {
+            report_from_pane(cmd, env, input)
+        }
         HookCommand::Codex => report_to_every_session(cmd, env, input),
     }
 }
@@ -81,7 +87,10 @@ fn report_from_pane(cmd: HookCommand, env: &HookEnv, input: impl Read) -> anyhow
         return Ok(());
     };
     let pane: PaneId = pane.parse()?;
-    if let Some(report) = AgentHook::new(cmd.agent(), &read_json(input)?).report(Some(pane)) {
+    let Some(input) = HookDialect(cmd).translate(read_json(input)?) else {
+        return Ok(());
+    };
+    if let Some(report) = AgentHook::new(cmd.agent(), &input).report(Some(pane)) {
         ApiClient::connect(socket)?.call(AgentReport::METHOD, &report)?;
     }
     Ok(())
@@ -99,7 +108,10 @@ fn report_to_every_session(
     if sockets.is_empty() {
         return Ok(());
     }
-    if let Some(report) = AgentHook::new(cmd.agent(), &read_json(input)?).report(None) {
+    let Some(input) = HookDialect(cmd).translate(read_json(input)?) else {
+        return Ok(());
+    };
+    if let Some(report) = AgentHook::new(cmd.agent(), &input).report(None) {
         for socket in sockets {
             let _ =
                 ApiClient::connect(&socket).and_then(|mut c| c.call(AgentReport::METHOD, &report));
@@ -167,5 +179,29 @@ mod tests {
             "nothing to send"
         );
         assert_eq!(run(HookCommand::Claude, &env, &b"{"[..]), ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn events_the_dialect_drops_send_nothing() {
+        let env = HookEnv {
+            pane: Some("p1".into()),
+            socket: Some("/nonexistent/m.sock".into()),
+            sockets: Vec::new(),
+        };
+        let chunk = br#"{"hook_event_name":"AfterModel"}"#;
+        assert!(
+            report(HookCommand::Gemini, &env, &chunk[..]).is_ok(),
+            "never sent"
+        );
+        let done = br#"{"hook_event_name":"AfterAgent","prompt_response":"ok"}"#;
+        assert!(
+            report(HookCommand::Gemini, &env, &done[..]).is_err(),
+            "sent: no socket"
+        );
+        let shell = br#"{"hook_event_name":"Notification","notification_type":"shell_completed"}"#;
+        assert!(
+            report(HookCommand::Copilot, &env, &shell[..]).is_ok(),
+            "never sent"
+        );
     }
 }

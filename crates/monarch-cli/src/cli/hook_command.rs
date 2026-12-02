@@ -11,6 +11,10 @@ pub enum HookCommand {
     Claude,
     /// A Codex hook (any event).
     Codex,
+    /// A Gemini CLI hook (any event).
+    Gemini,
+    /// A GitHub Copilot CLI hook (any event, PascalCase names).
+    Copilot,
 }
 
 /// The Claude Code events whose hooks report state: every event
@@ -51,6 +55,33 @@ const CODEX_EVENTS: &[&str] = &[
     "Interrupt",
 ];
 
+/// The Gemini CLI events whose hooks report state. Gemini fires no event
+/// when a turn is cancelled or fails; its screen covers those.
+const GEMINI_EVENTS: &[&str] = &[
+    "SessionStart",
+    "SessionEnd",
+    "BeforeAgent",
+    "BeforeTool",
+    "AfterTool",
+    "Notification",
+    "AfterAgent",
+    "PreCompress",
+];
+
+/// The Copilot CLI events whose hooks report state, by their PascalCase
+/// names: those make Copilot send Claude Code's payload shape.
+const COPILOT_EVENTS: &[&str] = &[
+    "SessionStart",
+    "SessionEnd",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "Notification",
+    "PreCompact",
+    "Stop",
+];
+
 /// Seconds an agent waits for a hook; the hook finishes in milliseconds.
 const TIMEOUT: u32 = 5;
 /// Codex caps these events' hooks at 3 s and warns about longer ones.
@@ -58,7 +89,7 @@ const CODEX_SHORT: (&[&str], u32) = (&["SessionEnd", "Interrupt"], 3);
 
 impl HookCommand {
     /// Every agent with hooks.
-    pub const ALL: [Self; 2] = [Self::Claude, Self::Codex];
+    pub const ALL: [Self; 4] = [Self::Claude, Self::Codex, Self::Gemini, Self::Copilot];
 
     /// The subcommand's name: `monarch hook <name>`.
     #[must_use]
@@ -66,6 +97,8 @@ impl HookCommand {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Gemini => "gemini",
+            Self::Copilot => "copilot",
         }
     }
 
@@ -75,6 +108,8 @@ impl HookCommand {
         match self {
             Self::Claude => "Claude Code",
             Self::Codex => "Codex",
+            Self::Gemini => "Gemini CLI",
+            Self::Copilot => "GitHub Copilot",
         }
     }
 
@@ -84,14 +119,18 @@ impl HookCommand {
         match self {
             Self::Claude => CLAUDE_EVENTS,
             Self::Codex => CODEX_EVENTS,
+            Self::Gemini => GEMINI_EVENTS,
+            Self::Copilot => COPILOT_EVENTS,
         }
     }
 
-    /// The timeout, in seconds, to give `event`'s hook.
+    /// The timeout to give `event`'s hook, in the agent's unit: seconds,
+    /// or milliseconds for Gemini CLI.
     #[must_use]
     pub fn timeout(self, event: &str) -> u32 {
         match self {
             Self::Codex if CODEX_SHORT.0.contains(&event) => CODEX_SHORT.1,
+            Self::Gemini => TIMEOUT * 1000,
             _ => TIMEOUT,
         }
     }
@@ -99,10 +138,7 @@ impl HookCommand {
     /// The agent whose hook this is.
     #[must_use]
     pub fn agent(self) -> monarch_core::AgentId {
-        match self {
-            Self::Claude => monarch_core::AgentId::new("claude"),
-            Self::Codex => monarch_core::AgentId::new("codex"),
-        }
+        monarch_core::AgentId::new(self.name())
     }
 }
 
@@ -125,7 +161,11 @@ mod tests {
         assert!(
             matches!(codex.command, Some(Command::Hook(c)) if c.agent() == monarch_core::AgentId::new("codex"))
         );
-        assert!(Cli::try_parse_from(["monarch", "hook", "gemini"]).is_err());
+        let gemini = Cli::try_parse_from(["monarch", "hook", "gemini"]).expect("parses");
+        assert!(
+            matches!(gemini.command, Some(Command::Hook(c)) if c.agent() == monarch_core::AgentId::new("gemini"))
+        );
+        assert!(Cli::try_parse_from(["monarch", "hook", "amp"]).is_err());
     }
 
     #[test]
@@ -145,5 +185,11 @@ mod tests {
         assert!(HookCommand::Claude.events().contains(&"SubagentStop"));
         assert!(!HookCommand::Codex.events().contains(&"StopFailure"));
         assert!(HookCommand::Codex.events().contains(&"SubagentStop"));
+        assert_eq!(
+            HookCommand::Gemini.timeout("AfterAgent"),
+            5000,
+            "milliseconds"
+        );
+        assert_eq!(HookCommand::Copilot.timeout("Stop"), 5);
     }
 }

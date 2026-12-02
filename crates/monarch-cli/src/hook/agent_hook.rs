@@ -1,6 +1,7 @@
 //! An agent's hook event as an `agent.report`.
 //!
-//! Claude Code and Codex share one hook format: `hook_event_name`,
+//! Claude Code and Codex share one hook format (other agents' payloads
+//! are translated into it first, by `HookDialect`): `hook_event_name`,
 //! `session_id` and `cwd` on every event, plus `prompt`,
 //! `tool_name`/`tool_input` and `last_assistant_message` on the events
 //! that carry them. Claude adds `Notification` (`notification_type`,
