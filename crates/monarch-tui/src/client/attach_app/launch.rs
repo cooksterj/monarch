@@ -25,9 +25,9 @@ impl AttachApp {
             match launch.key(key) {
                 LaunchStep::Open => {}
                 LaunchStep::Close => self.close_launch(),
-                LaunchStep::Launch(kind) => {
+                LaunchStep::Launch(kind, prompt) => {
                     self.close_launch();
-                    let _ = self.link.send(&ClientMsg::LaunchAgent(kind));
+                    let _ = self.link.send(&ClientMsg::LaunchAgent { kind, prompt });
                 }
             }
         }

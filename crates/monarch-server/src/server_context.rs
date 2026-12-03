@@ -135,16 +135,21 @@ impl ServerContext {
     }
 
     /// Starts agent `kind` where `placement` says, in the focused pane's
-    /// current directory, launched as `[agents.<id>]` says.
+    /// current directory, launched as `[agents.<id>]` says, and handed
+    /// `prompt` first if it can take one.
     ///
     /// # Errors
     /// The PTY or program could not be started.
     pub fn spawn_agent_at(
         &self,
         kind: &AgentId,
+        prompt: Option<&str>,
         placement: Placement,
     ) -> Result<PaneId, ServerError> {
-        let spec = self.agent_spec(kind);
+        let mut spec = self.agent_spec(kind);
+        if let Some(prompt) = prompt.filter(|p| !p.trim().is_empty()) {
+            spec = spec.with_prompt(prompt, &self.launch.agent(kind));
+        }
         self.spawn(&spec, None, placement)
     }
 

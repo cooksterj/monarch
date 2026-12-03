@@ -1,5 +1,6 @@
 //! The launch picker (`prefix A`): which agent to start in a new tab, each
-//! with the command `[agents.<id>]` runs for it.
+//! with the command `[agents.<id>]` runs for it, and an optional first
+//! prompt typed below the list.
 
 use monarch_core::{Action, AgentConfig, AgentDef, AgentId, AgentRegistry, SESSION_ID};
 
@@ -7,15 +8,17 @@ use super::{LaunchStep, Picker, PickerItem, PickerStep};
 use crate::OverlayKey;
 
 const TITLE: &str = "launch an agent";
-const KEYS: &str = " ↑↓ move · enter new tab here · esc close ";
-const NO_MATCH: &str = "no such agent";
+const KEYS: &str = " ↑↓ agent · type a first prompt (optional) · enter start · esc close ";
+const NO_MATCH: &str = "no agents to start";
+/// After the command of an agent that can't be handed a first prompt.
+const NO_PROMPT: &str = "  (no first prompt)";
 
-/// The agents on offer and the search over them. Pure data.
+/// The agents on offer and the prompt typed for the one chosen. Pure data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchPicker {
     picker: Picker,
-    /// The agent on each row.
-    ids: Vec<AgentId>,
+    /// The agent on each row, and whether it can be handed a prompt.
+    ids: Vec<(AgentId, bool)>,
 }
 
 impl LaunchPicker {
@@ -26,8 +29,11 @@ impl LaunchPicker {
         let defs: Vec<&AgentDef> = agents.launchable().collect();
         let items = defs.iter().map(|def| item(def)).collect();
         Self {
-            picker: Picker::new(TITLE, items).with_text(KEYS, NO_MATCH),
-            ids: defs.iter().map(|def| def.id.clone()).collect(),
+            picker: Picker::prompt(TITLE, items).with_text(KEYS, NO_MATCH),
+            ids: defs
+                .iter()
+                .map(|def| (def.id.clone(), def.launch.takes_prompt()))
+                .collect(),
         }
     }
 
@@ -37,26 +43,37 @@ impl LaunchPicker {
         &self.picker
     }
 
-    /// Applies one key: type to search, ↑↓ move, Enter launches the
-    /// highlighted agent, Esc closes.
+    /// Applies one key: ↑↓ choose the agent, typing writes its first
+    /// prompt, Enter starts it, Esc closes. Enter with a prompt on an
+    /// agent that can't take one stays open rather than drop the prompt.
     pub fn key(&mut self, key: OverlayKey) -> LaunchStep {
         match self.picker.key(key) {
             PickerStep::Close => LaunchStep::Close,
-            PickerStep::Run(_) => self
-                .picker
-                .selected_index()
-                .and_then(|i| self.ids.get(i).cloned())
-                .map_or(LaunchStep::Open, LaunchStep::Launch),
+            PickerStep::Run(_) => self.chosen().unwrap_or(LaunchStep::Open),
             PickerStep::Open | PickerStep::Answer(..) => LaunchStep::Open,
+        }
+    }
+
+    fn chosen(&self) -> Option<LaunchStep> {
+        let (id, takes) = self.ids.get(self.picker.selected_index()?)?;
+        let prompt = self.picker.query().trim();
+        match (prompt.is_empty(), takes) {
+            (true, _) => Some(LaunchStep::Launch(id.clone(), None)),
+            (false, true) => Some(LaunchStep::Launch(id.clone(), Some(prompt.to_owned()))),
+            (false, false) => None,
         }
     }
 }
 
 /// A row: the agent's icon and name, with its command line at the right.
 fn item(def: &AgentDef) -> PickerItem {
+    let mut detail = command_line(&def.launch);
+    if !def.launch.takes_prompt() {
+        detail.push_str(NO_PROMPT);
+    }
     PickerItem {
         label: format!("{} {}", def.icon, def.name),
-        detail: command_line(&def.launch),
+        detail,
         // Never run: Enter is handled by row index.
         action: Action::LaunchAgent,
     }
@@ -103,7 +120,7 @@ mod tests {
                 ("⊡ OpenCode".to_owned(), "opencode".to_owned()),
                 ("⬡ Cursor".to_owned(), "cursor-agent".to_owned()),
                 ("⧉ GitHub Copilot".to_owned(), "copilot".to_owned()),
-                ("⋀ Amp".to_owned(), "amp".to_owned()),
+                ("⋀ Amp".to_owned(), "amp  (no first prompt)".to_owned()),
             ]
         );
     }
@@ -143,7 +160,7 @@ mod tests {
         }
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentId::new("aider"))
+            LaunchStep::Launch(AgentId::new("aider"), None)
         );
     }
 
@@ -167,30 +184,41 @@ mod tests {
         assert_eq!(p.key(OverlayKey::Down), LaunchStep::Open);
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentId::new("codex"))
+            LaunchStep::Launch(AgentId::new("codex"), None)
         );
         let mut p = LaunchPicker::new(AgentRegistry::builtin());
         assert_eq!(
             p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentId::new("claude"))
+            LaunchStep::Launch(AgentId::new("claude"), None)
         );
         assert_eq!(p.key(OverlayKey::Esc), LaunchStep::Close);
     }
 
     #[test]
-    fn typing_narrows_and_enter_on_no_match_stays_open() {
+    fn typing_writes_a_first_prompt_and_keeps_every_agent() {
         let mut p = LaunchPicker::new(AgentRegistry::builtin());
-        p.key(OverlayKey::Char('x'));
-        assert_eq!(rows(&p).len(), 1, "only Codex has an x");
-        assert_eq!(
-            p.key(OverlayKey::Enter),
-            LaunchStep::Launch(AgentId::new("codex"))
-        );
-        let mut p = LaunchPicker::new(AgentRegistry::builtin());
-        for c in "zz".chars() {
+        for c in "why is ci red?".chars() {
             p.key(OverlayKey::Char(c));
         }
-        assert!(rows(&p).is_empty());
-        assert_eq!(p.key(OverlayKey::Enter), LaunchStep::Open);
+        assert_eq!(rows(&p).len(), 7, "the list never narrows");
+        p.key(OverlayKey::Down);
+        assert_eq!(
+            p.key(OverlayKey::Enter),
+            LaunchStep::Launch(AgentId::new("codex"), Some("why is ci red?".into()))
+        );
+    }
+
+    #[test]
+    fn an_agent_that_cant_take_a_prompt_keeps_the_picker_open() {
+        let mut p = LaunchPicker::new(AgentRegistry::builtin());
+        p.key(OverlayKey::Up);
+        p.key(OverlayKey::Char('?'));
+        assert_eq!(p.key(OverlayKey::Enter), LaunchStep::Open, "Amp: kept");
+        p.key(OverlayKey::Backspace);
+        assert_eq!(
+            p.key(OverlayKey::Enter),
+            LaunchStep::Launch(AgentId::new("amp"), None),
+            "no prompt: starts"
+        );
     }
 }
