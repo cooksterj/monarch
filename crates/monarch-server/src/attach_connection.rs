@@ -104,7 +104,7 @@ fn handle(ctx: &Arc<ServerContext>, id: ClientId, msg: ClientMsg) -> bool {
         ClientMsg::RemoveWorktree(path) => worktree::remove(ctx, id, path),
         ClientMsg::Send { pane, text, enter } => review::send(ctx, pane, text, enter),
         ClientMsg::Explain(pane) => explain::request(ctx, id, pane),
-        ClientMsg::LaunchAgent(kind) => launch_agent(ctx, &kind),
+        ClientMsg::LaunchAgent { kind, prompt } => launch_agent(ctx, &kind, prompt.as_deref()),
         ClientMsg::SendWhenReady { pane, text } => {
             ctx.lock().queue_prompt(pane, text);
         }
@@ -178,8 +178,8 @@ fn saw_new_focus(state: &mut SessionState, before: Option<PaneId>) {
 
 /// Starts `kind` in a new tab, shown at once (as `Action::NewTab` starts
 /// a shell).
-fn launch_agent(ctx: &ServerContext, kind: &AgentId) {
-    if let Err(e) = ctx.spawn_agent_at(kind, Placement::Tab { activate: true }) {
+fn launch_agent(ctx: &ServerContext, kind: &AgentId, prompt: Option<&str>) {
+    if let Err(e) = ctx.spawn_agent_at(kind, prompt, Placement::Tab { activate: true }) {
         eprintln!("monarch: {e}");
     }
     ctx.wake();

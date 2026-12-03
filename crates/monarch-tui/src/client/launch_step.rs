@@ -9,8 +9,9 @@ pub enum LaunchStep {
     Open,
     /// Closed without choosing.
     Close,
-    /// Close and start this agent in a new tab.
-    Launch(AgentId),
+    /// Close and start this agent in a new tab, with its first prompt
+    /// if one was typed.
+    Launch(AgentId, Option<String>),
 }
 
 #[cfg(test)]
@@ -19,13 +20,11 @@ mod tests {
 
     #[test]
     fn launches_carry_their_agent() {
-        assert_eq!(
-            LaunchStep::Launch(AgentId::new("codex")),
-            LaunchStep::Launch(AgentId::new("codex"))
-        );
-        assert_ne!(
-            LaunchStep::Launch(AgentId::new("claude")),
-            LaunchStep::Close
-        );
+        let codex = |prompt: Option<&str>| {
+            LaunchStep::Launch(AgentId::new("codex"), prompt.map(Into::into))
+        };
+        assert_eq!(codex(None), codex(None));
+        assert_ne!(codex(Some("why?")), codex(None), "the prompt counts");
+        assert_ne!(codex(None), LaunchStep::Close);
     }
 }

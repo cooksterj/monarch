@@ -130,7 +130,12 @@ pub enum ClientMsg {
     /// Start this agent in a new tab, in the focused pane's directory (as
     /// `prefix c` starts a shell). The tab reaches every client through
     /// the layout.
-    LaunchAgent(AgentId),
+    LaunchAgent {
+        /// The agent.
+        kind: AgentId,
+        /// Its first prompt, for an agent that can be handed one.
+        prompt: Option<String>,
+    },
     /// Type `text` into `pane`'s agent and press Enter once it is at its
     /// prompt: at once if it is, else when it finishes its turn or you
     /// answer it (prompts for one agent go one per turn, oldest first).
@@ -265,7 +270,10 @@ mod tests {
 
     #[test]
     fn launches_survive_the_attach_encoding() {
-        let msg = ClientMsg::LaunchAgent(AgentId::new("codex"));
+        let msg = ClientMsg::LaunchAgent {
+            kind: AgentId::new("codex"),
+            prompt: Some("fix the build".into()),
+        };
         let bytes = postcard::to_allocvec(&msg).expect("encode");
         assert_eq!(postcard::from_bytes::<ClientMsg>(&bytes).ok(), Some(msg));
         let msg = ClientMsg::LaunchWithPrompt {

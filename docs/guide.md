@@ -140,9 +140,11 @@ started a session; for an exact match from the start, run OpenCode privately per
 `[agents.opencode] args = ["--standalone"]`. After `monarch setup`, restart the service once
 (`opencode service restart`) so it loads the plugin.
 
-**Start an agent** with `prefix A`: choose one of the agents above (each row shows the command
-`agents.<id>.command` runs) and it opens in a new tab in the focused pane's directory, as
-`prefix c` opens a shell. `prefix A`, `prefix N` and ask offer only the agents installed where
+**Start an agent** with `prefix A`: choose one of the agents above with ↑↓ (each row shows the
+command `agents.<id>.command` runs) and it opens in a new tab in the focused pane's directory, as
+`prefix c` opens a shell. Type a question first and it is the agent's first prompt; Enter alone
+starts it with none. An agent whose `prompt_args` is empty (Amp) says "no first prompt" and
+starts only without one. `prefix A`, `prefix N` and ask offer only the agents installed where
 the server runs (their command found on its `PATH`, checked when it starts; `monarch doctor`
 lists them), and not those turned off with `enabled = false`. For a new worktree use `prefix N` (below); for a new session,
 `monarch attach -s work --agent claude`.
