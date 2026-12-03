@@ -71,7 +71,8 @@ impl StateEngine {
 }
 
 /// The timing after `was` becomes `state` at `now`: Working starts the
-/// stopwatch (resuming the turn's after a prompt, else a new one), and
+/// stopwatch (resuming the turn's after a prompt or background work it
+/// waited on, else a new one), and
 /// anything else pauses it, so a wait on the user and the rest after a
 /// turn don't count as work.
 fn advance(
@@ -85,7 +86,8 @@ fn advance(
         ..timing
     };
     if state == AgentState::Working {
-        if was != AgentState::Blocked || next.worked.is_none() {
+        let paused = matches!(was, AgentState::Blocked | AgentState::Background);
+        if !paused || next.worked.is_none() {
             next.worked = Some(Duration::ZERO);
         }
         next.working_since = Some(now);
@@ -194,6 +196,25 @@ mod tests {
             "the wait didn't count"
         );
         assert_eq!(failed.working_since, None);
+    }
+
+    #[test]
+    fn the_stopwatch_holds_while_background_work_runs() {
+        let mut engine = StateEngine::default();
+        let p = PaneId(1);
+        engine.record(p, AgentState::Working, T0);
+        let waiting = engine
+            .record(p, AgentState::Background, UnixMillis(4_000))
+            .expect("timing");
+        assert_eq!(waiting.working_since, None, "held");
+        let woken = engine
+            .record(p, AgentState::Working, UnixMillis(60_000))
+            .expect("timing");
+        assert_eq!(
+            woken.worked,
+            Some(Duration::from_secs(3)),
+            "the same turn resumes"
+        );
     }
 
     #[test]

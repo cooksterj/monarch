@@ -77,6 +77,11 @@ impl StateEngine {
         if let Some(state) = report.state {
             next.state = state;
         }
+        // A turn that ends with work still running resumes when it ends.
+        let running = report.background.as_ref().is_some_and(|b| !b.is_empty());
+        if next.state == AgentState::Done && running {
+            next.state = AgentState::Background;
+        }
         // An agent that ended leaves a plain shell behind.
         next.agent = (next.state != AgentState::Unknown).then(|| report.agent.clone());
         if next.agent.is_some() {
@@ -215,6 +220,40 @@ mod tests {
         assert_eq!(cleared.map(|s| s.activity), Some(None));
         engine.forget(PaneId(1));
         assert_eq!(engine.status(PaneId(1)), AgentStatus::default());
+    }
+
+    #[test]
+    fn a_turn_ending_with_work_still_running_waits_in_the_background() {
+        let mut engine = StateEngine::default();
+        let stop = |tasks: Option<Vec<monarch_proto::BackgroundTask>>| AgentReport {
+            background: tasks,
+            ..report(Some(AgentState::Done), Some("Tests are running"))
+        };
+        let shell = monarch_proto::BackgroundTask {
+            id: "b1".into(),
+            kind: "shell".into(),
+        };
+        let waiting = engine.report(PaneId(1), &stop(Some(vec![shell])));
+        assert_eq!(waiting.map(|s| s.state), Some(AgentState::Background));
+        assert_eq!(
+            engine.seen(PaneId(1)),
+            None,
+            "looking at it changes nothing"
+        );
+        engine.report(PaneId(1), &report(Some(AgentState::Working), None));
+        let done = engine.report(PaneId(1), &stop(Some(Vec::new())));
+        assert_eq!(
+            done.map(|s| s.state),
+            Some(AgentState::Done),
+            "nothing left"
+        );
+        engine.report(PaneId(1), &report(Some(AgentState::Working), None));
+        let old = engine.report(PaneId(1), &stop(None));
+        assert_eq!(
+            old.map(|s| s.state),
+            Some(AgentState::Done),
+            "no list: done"
+        );
     }
 
     #[test]

@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 /// The clock facts behind the age shown beside an agent: a stopwatch of
 /// the turn's working time, which runs while Working, pauses while the
-/// agent waits on the user and stops when the turn ends, plus when the
+/// agent waits on the user or on its background work, and stops when the
+/// turn ends, plus when the
 /// current state began so the inbox can say how long a prompt has waited.
 /// The server and its clients share a machine, so wall clocks agree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
