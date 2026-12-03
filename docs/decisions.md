@@ -81,6 +81,14 @@ already says. Dates are when the decision was made.
 
 ## Agent state
 
+- **Work left running at a turn's end is its own state, Background, not Done** (2026-12-02).
+  Claude Code's Stop lists `background_tasks`; with any listed, the pane shows `◐` in a quiet
+  working colour, stays out of the inbox and `agent wait`, and its stopwatch holds until the woken
+  turn resumes it. The list is authoritative, so there's no screen capture as first planned. A
+  state, rather than a count beside Done, keeps the inbox, waits and colours one `match` each. The
+  cost: a turn that leaves a server running (`npm run dev`) sits in Background until the next
+  prompt instead of asking for you.
+
 - **Hooks are authoritative; OSC notifications, then screen manifests, then quiescence follow**
   (2026-10-23). Hooks are precise and cheap; the others cover agents without hooks.
 - **Vendor Herdr's detection manifests unmodified, with attribution** (2026-10-25). Twenty-two

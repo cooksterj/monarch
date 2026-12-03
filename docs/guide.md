@@ -99,6 +99,7 @@ Each pane running an agent shows its state in the sidebar and the inbox:
 | `○` | Idle | ready for a new request |
 | `✓` | Done | finished a turn you haven't looked at yet: bright green, and listed in the inbox |
 | `✓` | Finished | a Done you've since focused: soft green, no longer asking for you |
+| `◐` | Background | ended its turn with shells or sub-agents still running, and will pick up when they finish: not in the inbox, and its stopwatch holds until it does |
 | `✗` | Error | the turn failed |
 | `■` | Exited | the agent's process ended |
 | `$` | (none) | a plain shell |

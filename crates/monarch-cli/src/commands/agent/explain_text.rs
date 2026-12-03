@@ -110,7 +110,7 @@ fn history(transitions: &[AgentTransition], now: UnixMillis) -> String {
         let ago = format!("{} ago", age_label(t.at.age_at(now)));
         let _ = write!(
             text,
-            "{head:<9} {ago:>8}  {:<11} from {}",
+            "{head:<9} {ago:>8}  {:<12} from {}",
             state(t.state),
             t.source.describe()
         );
@@ -296,7 +296,7 @@ mod tests {
         );
         assert!(
             text.contains(
-                "history     2m ago  ● Working   from its screen\n            1m ago  ◆ Blocked   from its screen  Allow?\n"
+                "history     2m ago  ● Working    from its screen\n            1m ago  ◆ Blocked    from its screen  Allow?\n"
             ),
             "{text}"
         );

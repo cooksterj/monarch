@@ -18,6 +18,10 @@ pub enum AgentState {
     Blocked,
     /// Prompt visible, nothing happening.
     Idle,
+    /// Ended its turn while work it started runs on in the background
+    /// (a shell, a sub-agent): it resumes when that finishes, so it isn't
+    /// asking for the user yet.
+    Background,
     /// Finished a turn the user has not looked at yet.
     Done,
     /// Finished a turn the user has since looked at: still a check, but
@@ -34,11 +38,12 @@ pub enum AgentState {
 
 impl AgentState {
     /// Every state, in sidebar sort order (most urgent first).
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Blocked,
         Self::Error,
         Self::Done,
         Self::Working,
+        Self::Background,
         Self::Finished,
         Self::Idle,
         Self::Exited,
@@ -56,7 +61,10 @@ impl AgentState {
     /// typing there would answer the question it is asking.
     #[must_use]
     pub fn takes_prompt(self) -> bool {
-        matches!(self, Self::Idle | Self::Done | Self::Finished | Self::Error)
+        matches!(
+            self,
+            Self::Idle | Self::Background | Self::Done | Self::Finished | Self::Error
+        )
     }
 
     /// Single-cell glyph shown in the sidebar and status bar.
@@ -65,6 +73,7 @@ impl AgentState {
         match self {
             Self::Working => '●',
             Self::Blocked => '◆',
+            Self::Background => '◐',
             Self::Idle => '○',
             Self::Done | Self::Finished => '✓',
             Self::Error => '✗',
@@ -79,6 +88,7 @@ impl AgentState {
         match self {
             Self::Working => "Working",
             Self::Blocked => "Blocked",
+            Self::Background => "Background",
             Self::Idle => "Idle",
             Self::Done => "Done",
             Self::Finished => "Finished",
@@ -135,6 +145,7 @@ mod tests {
             [
                 AgentState::Error,
                 AgentState::Done,
+                AgentState::Background,
                 AgentState::Finished,
                 AgentState::Idle
             ]

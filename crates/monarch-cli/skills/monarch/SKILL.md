@@ -37,8 +37,9 @@ p3   tab 2  gemini  ◆ Blocked  (from its screen: apply_or_allow_change)
 ```
 
 States are `Working`, `Blocked` (waiting for a person: a permission prompt or a
-question), `Idle`, `Done` (finished a turn nobody has looked at yet), `Error` and
-`Exited`. The part in brackets says where the state came from:
+question), `Idle`, `Background` (ended its turn but resumes when the shells or
+sub-agents it started finish; `agent wait` keeps waiting), `Done` (finished a turn
+nobody has looked at yet), `Error` and `Exited`. The part in brackets says where the state came from:
 
 - **its hooks:** the agent reports its own state. This is the most reliable source.
 - **its screen:** read from the pane with a detection manifest.

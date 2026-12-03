@@ -137,6 +137,8 @@ fn styled(
             )
         }
         (AgentState::Finished, theme) => (theme.map(|t| t.done_from), false),
+        // Still at work, but not in this turn: the working colour, still.
+        (AgentState::Background, theme) => (theme.map(|t| dim(t.working)), false),
         (AgentState::Error, theme) => (theme.map(|t| t.error), true),
         _ => (None, false),
     };
@@ -342,6 +344,12 @@ mod tests {
         assert_eq!((blocked.symbol, blocked.bold), ('◆', true));
         let error = GlyphAnimator::resting(AgentState::Error, None);
         assert_eq!((error.symbol, error.color), ('✗', None), "NO_COLOR");
+        let background = GlyphAnimator::resting(AgentState::Background, Some(&theme));
+        assert_eq!(
+            (background.symbol, background.color, background.bold),
+            ('◐', Some(dim(theme.working)), false),
+            "a quiet working colour"
+        );
     }
 
     #[test]
