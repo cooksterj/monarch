@@ -36,6 +36,30 @@ pub struct SidebarRow {
     pub shown: bool,
     /// The sub-agents inside its agent, listed under it.
     pub subagents: Vec<SubagentRow>,
+    /// When its sub-agents are folded, how many are hidden (those waiting
+    /// on the user stay in `subagents`); a line says so.
+    pub folded_subagents: Option<usize>,
+}
+
+impl SidebarRow {
+    /// Folds its sub-agents to the ones waiting on the user or failed,
+    /// counting the rest. Nothing to fold leaves it as it is.
+    pub fn fold_subagents(&mut self) {
+        if self.subagents.is_empty() {
+            return;
+        }
+        let before = self.subagents.len();
+        self.subagents
+            .retain(|s| matches!(s.state, AgentState::Blocked | AgentState::Error));
+        self.folded_subagents = Some(before - self.subagents.len());
+    }
+
+    /// Whether a folded project still lists it: it is focused, or its
+    /// agent needs the user.
+    #[must_use]
+    pub fn stays_when_folded(&self) -> bool {
+        self.focused || self.state.needs_attention()
+    }
 }
 
 #[cfg(test)]
@@ -56,6 +80,7 @@ mod tests {
             focused: true,
             shown: true,
             subagents: Vec::new(),
+            folded_subagents: None,
         };
         let mut other = row.clone();
         assert_eq!(row, other);
@@ -67,5 +92,48 @@ mod tests {
         other.age = None;
         other.queued = 1;
         assert_ne!(row, other);
+    }
+
+    #[test]
+    fn folding_sub_agents_keeps_those_waiting_on_you() {
+        let child = |id: &str, state| SubagentRow {
+            id: id.into(),
+            label: "Explore".into(),
+            state,
+            look: None,
+            detail: None,
+        };
+        let mut row = SidebarRow {
+            pane: PaneId(1),
+            label: "1 claude".into(),
+            state: AgentState::Working,
+            agent: None,
+            look: None,
+            detail: None,
+            age: None,
+            queued: 0,
+            focused: false,
+            shown: true,
+            subagents: vec![
+                child("a", AgentState::Working),
+                child("b", AgentState::Blocked),
+                child("c", AgentState::Done),
+            ],
+            folded_subagents: None,
+        };
+        assert!(!row.stays_when_folded(), "working, not focused");
+        row.fold_subagents();
+        assert_eq!(row.folded_subagents, Some(2));
+        assert_eq!(row.subagents.len(), 1);
+        assert_eq!(row.subagents[0].id, "b");
+        let mut none = SidebarRow {
+            subagents: Vec::new(),
+            folded_subagents: None,
+            ..row.clone()
+        };
+        none.fold_subagents();
+        assert_eq!(none.folded_subagents, None, "nothing to fold");
+        row.state = AgentState::Done;
+        assert!(row.stays_when_folded(), "done: still asking for you");
     }
 }

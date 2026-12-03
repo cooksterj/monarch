@@ -8,7 +8,7 @@ use monarch_core::{AgentState, PaneId, UnixMillis};
 use monarch_proto::{AgentStatus, PanePlace, PaneSummary};
 
 use super::AttachState;
-use crate::{SidebarGroup, SidebarRow, SubagentRow};
+use crate::{SidebarFold, SidebarGroup, SidebarRow, SubagentRow};
 
 impl AttachState {
     /// Every pane in every tab grouped by checkout, the groups sorted by
@@ -39,6 +39,7 @@ impl AttachState {
                     focused: Some(pane.pane) == layout.focus,
                     shown: tab == layout.active_tab,
                     subagents: agent.subagents.iter().map(SubagentRow::from).collect(),
+                    folded_subagents: None,
                 };
                 match place.filter(|p| p.worktree.is_some()) {
                     Some(place) => group_for(&mut groups, place).rows.push(row),
@@ -50,7 +51,37 @@ impl AttachState {
         if !scratch.rows.is_empty() {
             groups.push(scratch);
         }
+        self.apply_folds(&mut groups);
         groups
+    }
+
+    /// Folds the projects and sub-agent lists the user folded.
+    fn apply_folds(&self, groups: &mut [SidebarGroup]) {
+        for group in groups {
+            for row in &mut group.rows {
+                if self.folds.is_folded(&SidebarFold::Subagents(row.pane)) {
+                    row.fold_subagents();
+                }
+            }
+            if self
+                .folds
+                .is_folded(&SidebarFold::Project(group.worktree.clone()))
+            {
+                group.fold();
+            }
+        }
+    }
+
+    /// Folds `fold` if it is open, else opens it.
+    pub fn toggle_fold(&mut self, fold: SidebarFold) {
+        self.folds.toggle(fold);
+    }
+
+    /// The project `pane` is listed under: its checkout, or `Scratch`.
+    #[must_use]
+    pub fn project_of(&self, pane: PaneId) -> SidebarFold {
+        let worktree = self.place_of(pane).and_then(|p| p.worktree.clone());
+        SidebarFold::Project(worktree)
     }
 
     /// What a pane's agent does, from the latest `Agent` or else the
@@ -87,6 +118,7 @@ fn group_for<'a>(groups: &'a mut Vec<SidebarGroup>, place: &PanePlace) -> &'a mu
                 detail: place.branch.clone(),
                 status: None,
                 rows: Vec::new(),
+                folded: None,
             });
             groups.len() - 1
         }
@@ -261,6 +293,63 @@ mod tests {
             agents,
             [monarch_core::AgentId::new("claude")],
             "only the claude pane"
+        );
+    }
+
+    /// `state()` with pane 1's claude in `state`, running one sub-agent.
+    fn claude_with_a_subagent(state: AgentState) -> AttachState {
+        let mut out = self::state();
+        let Some(layout) = out.layout.as_mut() else {
+            unreachable!("state() has a layout");
+        };
+        let agent = &mut layout.tabs[0].panes[0].agent;
+        agent.state = state;
+        agent.subagents = vec![monarch_proto::SubagentStatus {
+            id: "a".into(),
+            kind: "Explore".into(),
+            label: None,
+            state: AgentState::Working,
+            activity: None,
+        }];
+        out
+    }
+
+    #[test]
+    fn folds_hide_rows_but_keep_the_focused_pane() {
+        let mut state = claude_with_a_subagent(AgentState::Working);
+        let api = SidebarFold::Project(Some("/w/api".into()));
+        assert_eq!(state.project_of(PaneId(3)), api);
+        assert_eq!(
+            state.project_of(PaneId(4)),
+            SidebarFold::Project(None),
+            "Scratch"
+        );
+        state.toggle_fold(api.clone());
+        state.toggle_fold(SidebarFold::Project(None));
+        let groups = state.sidebar_groups(NOW);
+        let rows = |g: &SidebarGroup| -> Vec<u32> { g.rows.iter().map(|r| r.pane.0).collect() };
+        assert_eq!((rows(&groups[0]), groups[0].folded), (vec![], Some(2)));
+        assert_eq!(
+            (rows(&groups[1]), groups[1].folded),
+            (vec![2], Some(1)),
+            "the focused pane stays"
+        );
+        state.toggle_fold(api);
+        assert_eq!(state.sidebar_groups(NOW)[0].folded, None, "unfolded");
+    }
+
+    #[test]
+    fn a_folded_project_still_lists_an_agent_that_needs_you() {
+        let mut state = claude_with_a_subagent(AgentState::Blocked);
+        state.toggle_fold(SidebarFold::Project(Some("/w/api".into())));
+        state.toggle_fold(SidebarFold::Subagents(PaneId(1)));
+        let groups = state.sidebar_groups(NOW);
+        let claude = &groups[0].rows[0];
+        assert_eq!(claude.pane, PaneId(1), "blocked: listed though folded");
+        assert_eq!(
+            (claude.subagents.len(), claude.folded_subagents),
+            (0, Some(1)),
+            "its working sub-agent folded away"
         );
     }
 

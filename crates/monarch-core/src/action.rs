@@ -69,6 +69,12 @@ pub enum Action {
     CopyMode,
     /// Show or hide the sidebar of panes grouped by project.
     ToggleSidebar,
+    /// Fold the focused pane's project in the sidebar to its heading (and
+    /// the rows that need you), or unfold it.
+    FoldProject,
+    /// Fold the focused pane's sub-agents in the sidebar to one line (and
+    /// those waiting on you), or unfold them.
+    FoldSubagents,
     /// Read the config file again and apply it (it is also re-read
     /// whenever it changes).
     ReloadConfig,
@@ -122,6 +128,8 @@ impl Action {
                 | Self::GoToPane
                 | Self::CopyMode
                 | Self::ToggleSidebar
+                | Self::FoldProject
+                | Self::FoldSubagents
                 | Self::ReloadConfig
                 | Self::Inbox
                 | Self::NextBlocked

@@ -122,7 +122,7 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
 - Two Codex panes in one directory are told apart only after each has reported once.
 
 **UI**
-- Sidebar: no collapsing of groups or of an agent's sub-agents; no age per sub-agent.
+- Sidebar: no age per sub-agent; folds aren't kept across detaching.
 - Review: no staged/unstaged split, word diff, horizontal scroll, or note to an
   agent in another pane of the checkout.
 - Project picker: repositories with no pane open aren't listed; removing a worktree keeps its

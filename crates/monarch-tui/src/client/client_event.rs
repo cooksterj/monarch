@@ -34,6 +34,9 @@ pub enum ClientEvent {
     SidebarScroll(i32),
     /// A drag on the sidebar's edge asks for this many columns.
     SidebarWidth(u16),
+    /// A left click on a sidebar line that isn't a pane's row (a heading,
+    /// a folded line), on this host row.
+    SidebarClick(u16),
     /// Keys were sent to the focused pane (a selection ends).
     Typed,
     /// The running sessions, listed for the session picker.

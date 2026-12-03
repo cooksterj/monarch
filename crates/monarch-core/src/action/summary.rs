@@ -27,6 +27,8 @@ impl Action {
             Self::GoToPane => "jump to any pane by its title",
             Self::CopyMode => "scroll, search, select and copy the pane's history",
             Self::ToggleSidebar => "show or hide the sidebar",
+            Self::FoldProject => "fold or unfold this pane's project in the sidebar",
+            Self::FoldSubagents => "fold or unfold this pane's sub-agents in the sidebar",
             Self::ReloadConfig => "read the config file again",
             Self::Inbox => "agents waiting for you, done or failed",
             Self::NextBlocked => "jump to the next agent waiting for you",
@@ -97,6 +99,8 @@ impl Action {
             | Self::ToggleMouse
             | Self::CommandPalette
             | Self::ToggleSidebar
+            | Self::FoldProject
+            | Self::FoldSubagents
             | Self::ReloadConfig
             | Self::Sessions
             | Self::Help

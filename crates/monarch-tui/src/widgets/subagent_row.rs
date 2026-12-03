@@ -68,6 +68,19 @@ impl SubagentRow {
     }
 }
 
+/// The line under a row whose sub-agents are folded: `└ 3 sub-agents`,
+/// dim, where the last sub-agent's line would be.
+pub(crate) fn draw_folded(hidden: usize, row: Rect, buf: &mut Buffer) {
+    let noun = if hidden == 1 {
+        "sub-agent"
+    } else {
+        "sub-agents"
+    };
+    let text = format!("  └ {hidden} {noun} folded");
+    let dim = Style::new().add_modifier(Modifier::DIM);
+    buf.set_stringn(row.x, row.y, text, usize::from(row.width), dim);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

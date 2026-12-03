@@ -27,12 +27,14 @@ const PLAIN: [(&str, Action); 15] = [
 
 /// Client actions without a parameter, by name (kept apart so `PLAIN`
 /// stays the session's list).
-const LOCAL: [(&str, Action); 20] = [
+const LOCAL: [(&str, Action); 22] = [
     ("toggle-mouse", Action::ToggleMouse),
     ("command-palette", Action::CommandPalette),
     ("go-to-pane", Action::GoToPane),
     ("copy-mode", Action::CopyMode),
     ("toggle-sidebar", Action::ToggleSidebar),
+    ("fold-project", Action::FoldProject),
+    ("fold-subagents", Action::FoldSubagents),
     ("reload-config", Action::ReloadConfig),
     ("inbox", Action::Inbox),
     ("next-blocked", Action::NextBlocked),
