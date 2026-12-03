@@ -22,7 +22,7 @@ pub(super) fn route_mouse(p: &InputParams, pipe: &mut Pipeline, event: &MouseEve
     if divider_drag(p, pipe, event) {
         return;
     }
-    if sidebar_wheel(p, event) {
+    if sidebar_wheel(p, event) || sidebar_click(p, event) {
         return;
     }
     let view = p.focus.view();
@@ -87,6 +87,19 @@ fn sidebar_wheel(p: &InputParams, event: &MouseEvent) -> bool {
     };
     let _ = p.events.send(ClientEvent::SidebarScroll(lines));
     true
+}
+
+/// A left press on a sidebar line no pane owns (a project heading, a
+/// folded line) is the main loop's to fold or unfold. Returns whether the
+/// event was one.
+fn sidebar_click(p: &InputParams, event: &MouseEvent) -> bool {
+    let on_line = matches!(event.kind, MouseKind::Press(MouseButton::Left))
+        && p.focus.in_sidebar(event.col)
+        && p.focus.pane_at(event.col, event.row).is_none();
+    if on_line {
+        let _ = p.events.send(ClientEvent::SidebarClick(event.row));
+    }
+    on_line
 }
 
 /// A plain left press on a divider takes hold of it, and every event until

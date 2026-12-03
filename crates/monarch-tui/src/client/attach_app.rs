@@ -202,6 +202,7 @@ impl AttachApp {
             ClientEvent::Typed => self.on_typed(),
             ClientEvent::SidebarScroll(lines) => self.scroll_sidebar(lines),
             ClientEvent::SidebarWidth(cols) => self.resize_sidebar(cols),
+            ClientEvent::SidebarClick(row) => self.click_sidebar(row),
             ClientEvent::Sessions(list) => self.loaded_sessions(list),
             ClientEvent::Host(_) => {}
         }

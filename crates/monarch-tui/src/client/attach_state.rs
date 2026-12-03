@@ -37,6 +37,8 @@ pub struct AttachState {
     /// Columns left of the panes (the sidebar); layout coordinates are
     /// shifted right by this on the host.
     left: u16,
+    /// What the user folded in the sidebar.
+    folds: crate::SidebarFolds,
 }
 
 impl AttachState {

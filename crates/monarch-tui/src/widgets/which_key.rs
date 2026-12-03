@@ -183,13 +183,13 @@ mod tests {
         │       " -  split down             !  break pane             N  new worktree │
         │       % |  split right            &  close tab              R  reload       │
         │         x  close pane           1-9  go to tab              S  sessions     │
-        │         z  zoom                   c  new tab                [  copy mode    │
-        │ hjkl ←↓↑→  focus                  n  next tab               a  inbox        │
-        │         o  focus next             p  prev tab               e  ask agent    │
-        │         {  swap prev              ,  rename tab             f  open file    │
-        │         }  swap next              .  rename pane          g w  go to pane   │
-        │         =  equalize               :  palette                i  agent info   │
-        │      HJKL  resize                 A  launch agent           …  6 more       │
+        │         z  zoom                   c  new tab                T  fold project │
+        │ hjkl ←↓↑→  focus                  n  next tab               [  copy mode    │
+        │         o  focus next             p  prev tab               a  inbox        │
+        │         {  swap prev              ,  rename tab             e  ask agent    │
+        │         }  swap next              .  rename pane            f  open file    │
+        │         =  equalize               :  palette              g w  go to pane   │
+        │      HJKL  resize                 A  launch agent           …  7 more       │
         ╰ ? all keys and help ────────────────────────────────────────────────────────╯
         "#);
     }
@@ -203,7 +203,7 @@ mod tests {
         │         x  close pane│
         │         z  zoom      │
         │ hjkl ←↓↑→  focus     │
-        │         …  30 more   │
+        │         …  31 more   │
         ╰ ? all keys and help ─╯
         "#);
     }

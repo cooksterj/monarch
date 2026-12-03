@@ -79,6 +79,14 @@ already says. Dates are when the decision was made.
 - **Nesting is refused** (2026-10-23). `monarch` inside a pane would attach to itself and loop every
   key back into its own pane.
 
+## Sidebar
+
+- **Folding never hides what needs you** (2026-12-02). A folded project keeps the focused pane and
+  every agent that is blocked, failed or done; folded sub-agents keep the blocked and failed ones.
+  Folding is for quieting work that is going fine, and Monarch is attention-first. Folds are the
+  client's own, like the sidebar's width and scroll, so two clients can fold differently and
+  nothing goes over the wire but the two new actions.
+
 ## Agent state
 
 - **Work left running at a turn's end is its own state, Background, not Done** (2026-12-02).

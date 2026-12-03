@@ -4,13 +4,13 @@
 
 use std::time::Instant;
 
-use monarch_core::Rect;
+use monarch_core::{Action, Rect};
 use monarch_proto::{ClientMsg, ScreenSize};
 
 use super::AttachApp;
 use super::select::NOTICE;
 use crate::client::{AttachOptions, AttachView};
-use crate::{Chrome, Sidebar, SidebarGroup};
+use crate::{Chrome, Sidebar, SidebarFold, SidebarGroup};
 
 impl AttachApp {
     /// `prefix t`: shows or hides the sidebar.
@@ -77,6 +77,40 @@ impl AttachApp {
         let total = self.sidebar_widget(&groups).total_lines();
         let rows = self.sidebar_area().height;
         self.sidebar_scroll.scroll(lines, total, rows);
+        self.publish_panes();
+        self.dirty = true;
+    }
+
+    /// A click on sidebar host row `row`: a heading folds or unfolds its
+    /// project, a folded line its pane's sub-agents.
+    pub(super) fn click_sidebar(&mut self, row: u16) {
+        let groups = self.state.sidebar_groups(Self::now());
+        let fold = self
+            .sidebar_widget(&groups)
+            .fold_at(self.sidebar_area(), row);
+        if let Some(fold) = fold {
+            self.fold(fold);
+        }
+    }
+
+    /// `prefix T` and the palette's fold commands: fold or unfold the
+    /// focused pane's project, or its sub-agents.
+    pub(super) fn fold_focused(&mut self, action: Action) {
+        let Some(pane) = self.state.focus() else {
+            return;
+        };
+        let fold = match action {
+            Action::FoldSubagents => SidebarFold::Subagents(pane),
+            _ => self.state.project_of(pane),
+        };
+        self.fold(fold);
+    }
+
+    fn fold(&mut self, fold: SidebarFold) {
+        self.state.toggle_fold(fold);
+        let groups = self.state.sidebar_groups(Self::now());
+        let total = self.sidebar_widget(&groups).total_lines();
+        self.sidebar_scroll.clamp(total, self.sidebar_area().height);
         self.publish_panes();
         self.dirty = true;
     }

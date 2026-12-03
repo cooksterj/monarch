@@ -56,6 +56,13 @@ for the action. Wait a moment after the prefix and a pop-up lists every key you 
   outside any repository last under `Scratch`. Click a row to focus that pane. When there are
   more panes than fit, the wheel over the sidebar scrolls it, a thumb on its right edge shows
   where you are, and focusing a pane whose row is out of sight brings it into view.
+
+  **Folding.** Click a project's heading, or press `prefix T` for the focused pane's project, to
+  fold it to `▸ project (3)`: it hides its rows except the focused pane and any agent that needs
+  you (blocked, failed or done), so nothing waiting on you is folded away. A pane's sub-agents
+  fold the same way (`fold-subagents` in the command palette) to the ones waiting on you and a
+  line `└ 4 sub-agents folded`; click that line to unfold them. Folds belong to your client and
+  last until it detaches.
 - **Panes**: the rest of the screen, split as you like.
 - **Status line** (bottom): the session, its tabs, whether Monarch or the program has the mouse,
   and a key hint. After the prefix it shows that Monarch is waiting for the next key.
@@ -356,6 +363,7 @@ directory. Running programs and their screens can't survive the server, as with 
 | `d` | detach |
 | `m` | mouse on / off |
 | `t` | sidebar on / off |
+| `T` | fold or unfold the focused pane's project in the sidebar |
 | `R` | reload the config |
 
 In every pop-up: type to search; `↑` `↓`, `Tab` or `Ctrl-n` `Ctrl-p` move; `Enter` chooses;

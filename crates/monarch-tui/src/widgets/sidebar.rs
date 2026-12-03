@@ -12,7 +12,10 @@ use ratatui::widgets::Widget;
 
 use monarch_core::AgentState;
 
+mod hit;
+
 use super::fit_text::fit_text;
+use super::subagent_row::draw_folded;
 use super::{Chrome, GlyphLook, SidebarGroup, SidebarRow, SubagentRow};
 
 /// Columns pane rows sit in from their heading.
@@ -24,6 +27,8 @@ enum Line<'a> {
     Pane(&'a SidebarRow),
     /// A sub-agent under its parent's row; `bool` marks the last one.
     Subagent(&'a SidebarRow, &'a SubagentRow, bool),
+    /// The line saying how many of a row's sub-agents are folded away.
+    Folded(&'a SidebarRow, usize),
     Gap,
 }
 
@@ -48,7 +53,7 @@ impl<'a> Sidebar<'a> {
                 Line::Pane(row) | Line::Subagent(row, ..) => {
                     Some((row.pane, Rect::new(area.x, y, width, 1)))
                 }
-                Line::Heading(_) | Line::Gap => None,
+                Line::Heading(_) | Line::Folded(..) | Line::Gap => None,
             })
             .collect()
     }
@@ -132,21 +137,26 @@ impl Widget for Sidebar<'_> {
                     let indented = Rect::new(row.x + INDENT, y, width - INDENT, 1);
                     child.draw(last, parent.shown, indented, buf);
                 }
-                Line::Pane(_) | Line::Subagent(..) | Line::Gap => {}
+                Line::Folded(_, hidden) if width > INDENT => {
+                    let indented = Rect::new(row.x + INDENT, y, width - INDENT, 1);
+                    draw_folded(hidden, indented, buf);
+                }
+                Line::Pane(_) | Line::Subagent(..) | Line::Folded(..) | Line::Gap => {}
             }
         }
     }
 }
 
-/// A pane's row, then one line per sub-agent of its agent.
+/// A pane's row, then one line per sub-agent of its agent, then, when
+/// they are folded, the line counting those hidden.
 fn row_lines(row: &SidebarRow) -> impl Iterator<Item = Line<'_>> {
+    let folded = row.folded_subagents.map(|n| Line::Folded(row, n));
     let last = row.subagents.len().saturating_sub(1);
-    std::iter::once(Line::Pane(row)).chain(
-        row.subagents
-            .iter()
-            .enumerate()
-            .map(move |(i, child)| Line::Subagent(row, child, i == last)),
-    )
+    std::iter::once(Line::Pane(row))
+        .chain(row.subagents.iter().enumerate().map(move |(i, child)| {
+            Line::Subagent(row, child, i == last && row.folded_subagents.is_none())
+        }))
+        .chain(folded)
 }
 
 /// `▾ project  branch +3 ↑2`: the branch dim, then the checkout's badge
@@ -154,8 +164,14 @@ fn row_lines(row: &SidebarRow) -> impl Iterator<Item = Line<'_>> {
 /// is left out only when even a short branch wouldn't leave room.
 fn heading(group: &SidebarGroup, chrome: Chrome<'_>, row: Rect, buf: &mut Buffer) {
     let bold = chrome.highlight();
-    let title = format!("▾ {}", group.title);
+    let arrow = if group.folded.is_some() { '▸' } else { '▾' };
+    let title = format!("{arrow} {}", group.title);
     let (mut x, _) = buf.set_stringn(row.x, row.y, &title, usize::from(row.width), bold);
+    if let Some(hidden) = group.folded.filter(|n| *n > 0) {
+        let dim = Style::new().add_modifier(Modifier::DIM);
+        let room = usize::from(row.right().saturating_sub(x));
+        (x, _) = buf.set_stringn(x, row.y, format!(" ({hidden})"), room, dim);
+    }
     let badge = group.status.map(|s| s.to_string()).unwrap_or_default();
     let badge_width = u16::try_from(Span::raw(badge.as_str()).width()).unwrap_or(u16::MAX);
     let left = row.right().saturating_sub(x);
@@ -274,7 +290,7 @@ mod tests {
     use monarch_proto::CheckoutStatus;
 
     use super::*;
-    use crate::GlyphLook;
+    use crate::{GlyphLook, SidebarFold};
 
     fn row(pane: u32, label: &str, detail: Option<&str>) -> SidebarRow {
         SidebarRow {
@@ -289,6 +305,7 @@ mod tests {
             focused: pane == 1,
             shown: pane < 3,
             subagents: Vec::new(),
+            folded_subagents: None,
         }
     }
 
@@ -324,6 +341,58 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_folded_project_says_how_many_rows_it_hides_and_clicks_find_folds() {
+        let mut groups = groups();
+        groups[0].rows.truncate(1);
+        groups[0].folded = Some(1);
+        let (text, _) = draw(&groups, 30, 6);
+        assert!(text.contains("▸ monarch (1)  feat/sidebar"), "{text}");
+        let sidebar = Sidebar {
+            groups: &groups,
+            chrome: Chrome::default(),
+            offset: 0,
+        };
+        let area = Rect::new(0, 0, 30, 6);
+        let project = SidebarFold::Project(Some("/w/monarch".into()));
+        assert_eq!(sidebar.fold_at(area, 0), Some(project));
+        assert_eq!(sidebar.fold_at(area, 1), None, "a pane row focuses");
+        assert_eq!(sidebar.fold_at(area, 2), None, "the gap");
+        assert_eq!(sidebar.fold_at(area, 3), Some(SidebarFold::Project(None)));
+    }
+
+    #[test]
+    fn folded_sub_agents_end_in_a_line_counting_them() {
+        let mut groups = groups();
+        let child = SubagentRow {
+            id: "b".into(),
+            label: "Plan".into(),
+            state: AgentState::Blocked,
+            look: None,
+            detail: None,
+        };
+        groups[0].rows[0].subagents = vec![child];
+        groups[0].rows[0].folded_subagents = Some(3);
+        let (text, _) = draw(&groups, 30, 8);
+        assert!(text.contains("├ ◆ Plan"), "kept, not last: {text}");
+        assert!(text.contains("└ 3 sub-agents folded"), "{text}");
+        let sidebar = Sidebar {
+            groups: &groups,
+            chrome: Chrome::default(),
+            offset: 0,
+        };
+        let area = Rect::new(0, 0, 30, 8);
+        assert_eq!(
+            sidebar.fold_at(area, 3),
+            Some(SidebarFold::Subagents(PaneId(1)))
+        );
+        let targets: Vec<u16> = sidebar.targets(area).iter().map(|(_, r)| r.y).collect();
+        assert!(
+            !targets.contains(&3),
+            "the folded line isn't a pane's: {targets:?}"
+        );
+    }
+
     fn groups() -> Vec<SidebarGroup> {
         vec![
             SidebarGroup {
@@ -332,6 +401,7 @@ mod tests {
                 detail: Some("feat/sidebar".into()),
                 status: None,
                 rows: vec![row(1, "1 claude", None), row(2, "1 zsh", Some("src"))],
+                folded: None,
             },
             SidebarGroup {
                 rows: vec![row(3, "2 htop", Some("tmp"))],

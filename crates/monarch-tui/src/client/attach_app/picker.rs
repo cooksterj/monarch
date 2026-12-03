@@ -33,6 +33,7 @@ impl AttachApp {
             Action::RenamePane => self.open_rename_pane(),
             Action::CopyMode => self.open_copy(),
             Action::ToggleSidebar => self.toggle_sidebar(),
+            Action::FoldProject | Action::FoldSubagents => self.fold_focused(action),
             Action::ReloadConfig => self.reload_config(),
             Action::Help => self.open_help(),
             Action::Welcome => self.open_welcome(),
