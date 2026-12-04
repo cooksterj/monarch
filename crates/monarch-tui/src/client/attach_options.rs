@@ -43,8 +43,10 @@ pub struct AttachOptions {
     pub repeat: Duration,
     /// Problems with the config, shown once the client is up.
     pub warnings: Vec<String>,
-    /// Open the welcome screen on attach (the first run).
-    pub welcome: bool,
+    /// Open the welcome screen on attach (the first run), then create
+    /// this file, so no later attach opens it again, not even one made
+    /// while this client is still open.
+    pub welcome: Option<PathBuf>,
     /// `[projects].worktree_root`, sent with new-worktree requests.
     pub worktree_root: Option<String>,
     /// The agents in effect: the bundled ones with `[agents.<id>]` laid
@@ -76,7 +78,7 @@ impl AttachOptions {
             which_key_delay: Duration::ZERO,
             repeat: Duration::ZERO,
             warnings: Vec::new(),
-            welcome: false,
+            welcome: None,
             worktree_root: None,
             agents: AgentRegistry::builtin().clone(),
         };

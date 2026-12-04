@@ -113,8 +113,6 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
 - Copy mode: search runs under the pane lock; line numbers drift once full scrollback drops lines.
 
 **Server and sessions**
-- A second client attaching while the first run's first client is still open shows the welcome
-  again: the `welcomed` marker is written when that first attach ends.
 - The client starts the server with its own environment and working directory.
 - Server-side settings (`[terminal]`, `[agents]`) apply only when a server starts; config is per
   client, so two clients may use different keys.

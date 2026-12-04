@@ -130,6 +130,15 @@ def run_all(binary):
         # A fresh state directory is a first run: the welcome comes up, and
         # the key that closes it never reaches the pane.
         first.wait_for(b"press", "the welcome on the first attach")
+        # It counts as shown once it opens: a second client attaching while
+        # the first is still open goes straight to the session.
+        other = Client(binary, env)
+        os.write(other.fd, b"echo other-$((6*7))\r")
+        other.wait_for(b"other-42", "the second client's shell")
+        assert b"press" not in other.seen, "the welcome again on a second client"
+        os.write(other.fd, b"\x02d")
+        other.wait_for(b"[detached", "second client detached")
+        other.finish()
         os.write(first.fd, b"q")
         first.idle(0.5)
         os.write(first.fd, b"echo monarch-$((40+2))\r")
