@@ -34,6 +34,7 @@ pub use agent_info_view::AgentInfoView;
 pub use chrome::Chrome;
 pub use context_menu_view::ContextMenuView;
 pub use file_viewer_view::FileViewerView;
+pub(crate) use fit_text::fit_text;
 pub use glyph_look::GlyphLook;
 pub use help_line::HelpLine;
 pub use help_view::HelpView;
