@@ -61,9 +61,7 @@ publishing stays off (`git_only`) until the user decides otherwise.
    `{"permission":"allow"}` or they block.
 4. **Sub-agent slice 3**: a manifest count capture for agents without hooks (Grok's "Waiting on
    subagent…", Antigravity's "· N tasks").
-5. **Mouse reports in multi-pane layouts**: re-encode coordinates for every layout, not only one
-   full-screen pane.
-6. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
+5. **Better review diffs** (`prefix v`), in order: a whole-branch view diffed from the merge-base
    with the base branch, toggled with the uncommitted one (landing, overlap and best-of-N build on
    it); word diff inside paired changed lines; refresh when an agent's turn ends, plus a "this
    turn" view; staged/unstaged split with stage, unstage and revert per hunk; then horizontal
@@ -71,16 +69,16 @@ publishing stays off (`git_only`) until the user decides otherwise.
 
 Then the differentiators, in order (why: [decisions](decisions.md#product)):
 
-7. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
+6. **Land from review**: `L` in `prefix v` commits, rebases onto the base branch, runs a configured
    check command, opens a PR with `gh`, then removes the worktree and its branch.
-8. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
+7. **Overlap warning**: flag on the sidebar rows, and before landing, when two worktrees' diffs
    touch the same files or hunks.
-9. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
+8. **Best-of-N**: `monarch race "<prompt>" --agents claude,codex,…` starts one worktree per agent
    with the same prompt; review compares the finished diffs side by side and lands the one you pick.
-10. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
+9. **"While you were away"**: a per-agent record of each turn from hooks (prompt, files edited,
    commands run, outcome), summarised on reattach and readable with `monarch agent log`.
-11. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
-12. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
+10. **Context meter**: context-window fill (and spend, where the agent reports it) on each row.
+11. **Public fidelity report**: run the input matrix against tmux, Zellij and Herdr and publish the
    results.
 
 Considered, not committed: approval rules answered from the inbox ("always allow `cargo test`

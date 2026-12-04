@@ -233,6 +233,7 @@ impl AttachApp {
             self.after_redraw();
         } else {
             self.focus.set(&self.state.focus_view());
+            self.focus.set_views(self.state.pane_views());
         }
     }
 

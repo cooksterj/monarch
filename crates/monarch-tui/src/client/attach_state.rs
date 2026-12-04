@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use monarch_core::{PaneId, Rect};
 use monarch_proto::{
-    AgentStatus, AgentTiming, Delta, LayoutMsg, ModeFlags, PanePlace, PaneSummary, Screen,
-    ServerMsg, StyleCache, TabSummary,
+    AgentStatus, AgentTiming, Delta, LayoutMsg, ModeFlags, PaneLayout, PanePlace, PaneSummary,
+    Screen, ServerMsg, StyleCache, TabSummary,
 };
 
 use super::{Applied, FocusView, PaneReplica};
@@ -256,9 +256,19 @@ impl AttachState {
     /// The focused pane as the input thread needs it.
     #[must_use]
     pub fn focus_view(&self) -> FocusView {
-        let Some(pane) = self.layout.as_ref().and_then(LayoutMsg::focused) else {
-            return FocusView::default();
-        };
+        let focused = self.layout.as_ref().and_then(LayoutMsg::focused);
+        focused.map_or_else(FocusView::default, |pane| self.view_of(pane))
+    }
+
+    /// Every visible pane as the input thread needs it, so the wheel
+    /// reaches the pane under the pointer.
+    #[must_use]
+    pub fn pane_views(&self) -> Vec<FocusView> {
+        let panes = self.layout.as_ref().map_or(&[][..], |l| &l.panes);
+        panes.iter().map(|pane| self.view_of(pane)).collect()
+    }
+
+    fn view_of(&self, pane: &PaneLayout) -> FocusView {
         let screen = self.screen(pane.pane);
         FocusView {
             pane: Some(pane.pane),

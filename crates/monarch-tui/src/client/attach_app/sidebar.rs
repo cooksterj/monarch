@@ -37,7 +37,8 @@ impl AttachApp {
     }
 
     /// Tells the input thread where the focused pane, every pane and every
-    /// sidebar row are, so clicks focus the right pane.
+    /// sidebar row are, so clicks focus the right pane and the wheel
+    /// scrolls the pane under it.
     pub(super) fn publish_panes(&self) {
         let mut rects = self.state.pane_rects();
         let left = self.state.left();
@@ -50,6 +51,7 @@ impl AttachApp {
             );
         }
         self.focus.set(&self.state.focus_view());
+        self.focus.set_views(self.state.pane_views());
         self.focus.set_panes(rects);
     }
 }

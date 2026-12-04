@@ -1,7 +1,7 @@
 //! The focused pane, shared with the input thread.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,8 @@ pub struct SharedFocus {
     pinned: AtomicU32,
     /// Every visible pane's place, read only on mouse presses.
     panes: Mutex<Vec<(PaneId, Rect)>>,
+    /// Every visible pane's place and modes, read only on the wheel.
+    views: Mutex<Vec<FocusView>>,
     /// Host columns the sidebar takes at the left; 0 when hidden.
     sidebar: AtomicU16,
 }
@@ -156,10 +158,21 @@ impl SharedFocus {
             .map(|(p, _)| *p)
     }
 
+    /// Publishes every visible pane's place and modes, for the wheel.
+    pub fn set_views(&self, views: Vec<FocusView>) {
+        *self.views.lock().unwrap_or_else(PoisonError::into_inner) = views;
+    }
+
+    /// The visible pane under host cell (`col`, `row`), as the wheel needs
+    /// it.
+    #[must_use]
+    pub fn view_at(&self, col: u16, row: u16) -> Option<FocusView> {
+        let views = self.views.lock().unwrap_or_else(PoisonError::into_inner);
+        views.iter().find(|v| v.local(col, row).is_some()).copied()
+    }
+
     fn lock_panes(&self) -> std::sync::MutexGuard<'_, Vec<(PaneId, Rect)>> {
-        self.panes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.panes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Everything at once.
@@ -239,6 +252,32 @@ mod tests {
         ]);
         assert_eq!(focus.pane_at(12, 4), Some(PaneId(2)));
         assert_eq!(focus.pane_at(10, 0), None, "divider");
+    }
+
+    #[test]
+    fn the_wheel_finds_the_view_under_it() {
+        let focus = SharedFocus::default();
+        assert_eq!(focus.view_at(0, 0), None, "no layout yet");
+        let right = FocusView {
+            pane: Some(PaneId(2)),
+            x: 11,
+            cols: 10,
+            rows: 5,
+            modes: ModeFlags::ALT_SCREEN,
+            ..FocusView::default()
+        };
+        focus.set_views(vec![
+            FocusView {
+                pane: Some(PaneId(1)),
+                cols: 10,
+                rows: 5,
+                ..FocusView::default()
+            },
+            right,
+        ]);
+        assert_eq!(focus.view_at(12, 4), Some(right));
+        assert_eq!(focus.view_at(10, 0), None, "divider");
+        assert_eq!(focus.view_at(12, 5), None, "below the panes");
     }
 
     #[test]

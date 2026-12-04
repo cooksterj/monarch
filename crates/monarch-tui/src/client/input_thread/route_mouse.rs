@@ -1,11 +1,14 @@
 //! Where a host mouse event goes: a divider drag, the sidebar's wheel, a
-//! click that focuses another pane, or the router for the focused pane.
+//! click that focuses another pane, the wheel over a pane without focus,
+//! or the router for the focused pane.
 
 use std::time::Instant;
 
+use monarch_core::PaneId;
 use monarch_proto::ClientMsg;
 
 use super::{InputParams, Pipeline};
+use crate::client::FocusView;
 use crate::{
     ClientEvent, DividerGrab, MOD_BITS, MouseAction, MouseButton, MouseEvent, MouseKind,
     WHEEL_LINES, WheelDirection,
@@ -36,6 +39,7 @@ pub(super) fn route_mouse(p: &InputParams, pipe: &mut Pipeline, event: &MouseEve
             // The menu acts on the focused pane: the one just clicked.
             send_mouse(
                 p,
+                Some(other),
                 MouseAction::Menu {
                     col: event.col,
                     row: event.row,
@@ -46,9 +50,21 @@ pub(super) fn route_mouse(p: &InputParams, pipe: &mut Pipeline, event: &MouseEve
         }
         return;
     }
+    let view = wheel_target(p, &view, event).unwrap_or(view);
     let action = pipe.router.route(event, &view, Instant::now());
     pipe.log.routed(event, &view, &action);
-    send_mouse(p, action);
+    send_mouse(p, view.pane, action);
+}
+
+/// The pane without focus that a wheel event is over: it scrolls there,
+/// as in tmux and a bare terminal, and the focus stays put.
+fn wheel_target(p: &InputParams, focused: &FocusView, event: &MouseEvent) -> Option<FocusView> {
+    let wheel = matches!(event.kind, MouseKind::Wheel(_));
+    let elsewhere = focused.local(event.col, event.row).is_none();
+    if !(wheel && elsewhere) {
+        return None;
+    }
+    p.focus.view_at(event.col, event.row)
 }
 
 /// The mouse over a pop-up pinned to its pane: a press on another pane
@@ -60,6 +76,11 @@ pub(super) fn focus_click(p: &InputParams, pipe: &mut Pipeline, event: &MouseEve
         return;
     }
     if divider_drag(p, pipe, event) {
+        return;
+    }
+    if let Some(view) = wheel_target(p, &p.focus.view(), event) {
+        let action = pipe.router.route(event, &view, Instant::now());
+        send_mouse(p, view.pane, action);
         return;
     }
     if matches!(event.kind, MouseKind::Press(_))
@@ -142,8 +163,10 @@ fn drag_divider(p: &InputParams, grab: DividerGrab, event: &MouseEvent) {
     }
 }
 
-fn send_mouse(p: &InputParams, action: MouseAction) {
-    let Some(pane) = p.focus.pane() else {
+/// Sends `action` for `pane` (the focused one, or the one the wheel is
+/// over).
+fn send_mouse(p: &InputParams, pane: Option<PaneId>, action: MouseAction) {
+    let Some(pane) = pane else {
         return;
     };
     let msg = match action {
