@@ -239,12 +239,18 @@ mod tests {
 
     /// Like [`sent`], with other panes laid out beside the focused one.
     fn sent_with_panes(focus: FocusView, panes: &[(PaneId, Rect)], input: &[u8]) -> Vec<ClientMsg> {
-        let (ours, mut theirs) = UnixStream::pair().expect("pair");
-        let (events, _rx) = mpsc::channel();
-        let shared = Arc::new(SharedFocus::default());
+        let shared = SharedFocus::default();
         shared.set(&focus);
         shared.set_panes(panes.to_vec());
-        let params = params(ours, shared, events);
+        sent_on(shared, input)
+    }
+
+    /// Runs the thread over `input` with `shared` as published by the main
+    /// loop, and returns everything it sent.
+    fn sent_on(shared: SharedFocus, input: &[u8]) -> Vec<ClientMsg> {
+        let (ours, mut theirs) = UnixStream::pair().expect("pair");
+        let (events, _rx) = mpsc::channel();
+        let params = params(ours, Arc::new(shared), events);
         run(&params, input);
         drop(params);
         let mut wire = Vec::new();
@@ -312,6 +318,48 @@ mod tests {
             ),
             "the next click goes to the focused pane as usual"
         );
+    }
+
+    #[test]
+    fn the_wheel_scrolls_the_pane_under_it_without_moving_the_focus() {
+        let left = FocusView {
+            pane: Some(PaneId(1)),
+            cols: 10,
+            rows: 5,
+            ..FocusView::default()
+        };
+        let right = |modes| FocusView {
+            pane: Some(PaneId(2)),
+            x: 11,
+            modes,
+            ..left
+        };
+        let wheel = |views: Vec<FocusView>| {
+            let shared = SharedFocus::default();
+            shared.set(&left);
+            shared.set_views(views);
+            // Wheel up over the right pane at its cell (2, 1), then over a divider.
+            sent_on(shared, b"\x1b[?62;22c\x1b[<64;14;2M\x1b[<64;11;2M")
+        };
+        let plain = right(ModeFlags::empty());
+        assert_eq!(
+            wheel(vec![left, plain]),
+            [ClientMsg::Scroll {
+                pane: PaneId(2),
+                lines: 3
+            }],
+            "history scrolls there; the divider takes nothing"
+        );
+        let tracking = right(ModeFlags::MOUSE_CLICK | ModeFlags::SGR_MOUSE);
+        assert_eq!(
+            wheel(vec![left, tracking]),
+            [ClientMsg::Input {
+                pane: PaneId(2),
+                bytes: b"\x1b[<64;3;2M".to_vec()
+            }],
+            "a tracking pane gets the report in its own coordinates"
+        );
+        assert_eq!(wheel(vec![left]), [], "no views published yet");
     }
 
     #[test]
