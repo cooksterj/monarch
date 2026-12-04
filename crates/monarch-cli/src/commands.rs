@@ -72,10 +72,7 @@ pub(crate) fn dispatch(cli: Cli, out: &mut dyn Write) -> anyhow::Result<ExitCode
             let found = doctor::findings(&env, loaded.as_ref().map_err(ToString::to_string), &exe);
             doctor::run(&found, &painter(loaded.as_ref().ok()), args.quiet, out)
         }
-        Some(Command::Setup(args)) => {
-            let painter = painter(loader.load().ok().as_ref());
-            setup::run(args, &setup::SetupEnv::from_env(), &painter, out)
-        }
+        Some(Command::Setup(cmd)) => setup_command(&cmd, &loader, out),
         Some(Command::Ls) => ls::run(out),
         Some(Command::Kill(args)) => kill::run(&args, out),
         Some(Command::Agent(cmd)) => agent::run(&cmd, &loader.load()?.config, out),
@@ -140,4 +137,28 @@ pub(crate) fn session_name(named: Option<String>, config: &Config) -> String {
     named
         .or(inside)
         .unwrap_or_else(|| config.session.default_name.clone())
+}
+
+/// `monarch setup`: asks about the project picker's folders only when both
+/// ends are a terminal.
+fn setup_command(
+    cmd: &crate::SetupCommand,
+    loader: &ConfigLoader,
+    out: &mut dyn std::io::Write,
+) -> anyhow::Result<ExitCode> {
+    use std::io::IsTerminal;
+    let painter = painter(loader.load().ok().as_ref());
+    let env = setup::SetupEnv::from_env();
+    let config = loader.path()?;
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let mut stdin = std::io::stdin().lock();
+    let terminal = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    let projects = setup::ProjectsStep {
+        config: &config,
+        home: home.as_deref(),
+        given: cmd.project_roots.as_deref(),
+        input: terminal.then_some(&mut stdin as &mut dyn std::io::BufRead),
+        stamp: env.stamp,
+    };
+    setup::run(cmd.args, &env, projects, &painter, out)
 }

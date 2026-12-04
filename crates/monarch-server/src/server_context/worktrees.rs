@@ -47,9 +47,10 @@ impl ServerContext {
     }
 
     /// Every worktree of every repository a pane works in: projects in
-    /// the order their panes come, main checkout first. Runs git.
+    /// the order their panes come, main checkout first; then those of the
+    /// repositories directly inside `roots` that have no pane. Runs git.
     #[must_use]
-    pub fn worktree_list(&self) -> Vec<WorktreeEntry> {
+    pub fn worktree_list(&self, roots: &[String]) -> Vec<WorktreeEntry> {
         let checkouts = self.pane_checkouts();
         let mut out: Vec<WorktreeEntry> = Vec::new();
         for (_, dir) in &checkouts {
@@ -74,6 +75,8 @@ impl ServerContext {
                 });
             }
         }
+        let more = self.root_worktrees(roots, &out);
+        out.extend(more);
         out
     }
 
@@ -169,7 +172,7 @@ mod tests {
         let a = in_checkout(&ctx, "/src/app");
         let b = in_checkout(&ctx, "/src/app");
         ctx.insert_for_test(PaneSpec::default(), FakePane::shell());
-        let list = ctx.worktree_list();
+        let list = ctx.worktree_list(&[]);
         let shown: Vec<_> = list
             .iter()
             .map(|e| (e.project.as_str(), e.path.as_str(), e.main, e.panes.clone()))

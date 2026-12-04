@@ -49,6 +49,9 @@ pub struct AttachOptions {
     pub welcome: Option<PathBuf>,
     /// `[projects].worktree_root`, sent with new-worktree requests.
     pub worktree_root: Option<String>,
+    /// `[projects].roots` with home expanded, sent when the project picker
+    /// asks for its list.
+    pub project_roots: Vec<String>,
     /// The agents in effect: the bundled ones with `[agents.<id>]` laid
     /// over them, for the pickers and the inbox's quick answers.
     pub agents: AgentRegistry,
@@ -80,6 +83,7 @@ impl AttachOptions {
             warnings: Vec::new(),
             welcome: None,
             worktree_root: None,
+            project_roots: Vec::new(),
             agents: AgentRegistry::builtin().clone(),
         };
         opts.configure(loaded)?;
@@ -118,6 +122,12 @@ impl AttachOptions {
         self.theme.clone_from(&config.theme);
         self.worktree_root =
             (config.projects.worktree_root.as_ref()).map(|r| r.to_string_lossy().into_owned());
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let roots = config.projects.expanded_roots(home.as_deref());
+        self.project_roots = roots
+            .iter()
+            .map(|r| r.to_string_lossy().into_owned())
+            .collect();
         self.agents = config.registry();
         self.keymap = keymap;
         self.which_key_delay = Duration::from_millis(config.keys.which_key_delay_ms);

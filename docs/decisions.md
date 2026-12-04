@@ -206,6 +206,14 @@ already says. Dates are when the decision was made.
 
 ## Worktrees and review
 
+- **The project picker finds repositories without panes in `[projects].roots`** (2026-12-03, the
+  user's choice over remembering repositories the session has used). Only folders directly inside
+  a root count, so a scan never wanders through a home directory. Roots are a client setting sent
+  with the list request, like `worktree_root`, so a config reload applies at once. Those
+  repositories get `git worktree list` but not `git status`, so a root with dozens of them still
+  opens the picker quickly. `monarch setup` asks for roots once, at a terminal, and writes the
+  answer (even none) so it doesn't ask again.
+
 - **Review diffs are highlighted per hunk side, on the server** (2026-11-22). Each hunk's context
   and added lines are highlighted together as the new code, and its context and removed lines as
   the old, so tree-sitter sees whole statements. Highlighting lines one by one was the other

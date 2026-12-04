@@ -13,6 +13,7 @@ mod rename_args;
 mod send_args;
 mod server_args;
 mod setup_args;
+mod setup_command;
 mod tab_command;
 mod view_args;
 mod wait_args;
@@ -32,6 +33,7 @@ pub use rename_args::RenameArgs;
 pub use send_args::SendArgs;
 pub use server_args::ServerArgs;
 pub use setup_args::SetupArgs;
+pub use setup_command::SetupCommand;
 pub use tab_command::TabCommand;
 pub use view_args::ViewArgs;
 pub use wait_args::WaitArgs;
@@ -87,7 +89,7 @@ pub enum Command {
     /// List what each key after the prefix does.
     Keys,
     /// Install Monarch's hooks into Claude Code, Codex, Gemini CLI and GitHub Copilot, its plugin into OpenCode, and its skill into Claude Code and Codex (safe to re-run).
-    Setup(SetupArgs),
+    Setup(SetupCommand),
     /// Check Monarch's setup: config, agent hooks, git, the terminal and
     /// running sessions, with a fix for each problem.
     Doctor(DoctorArgs),

@@ -181,9 +181,11 @@ mod tests {
         assert_eq!(found[0].status, Status::Fail, "{found:?}");
         assert_eq!(found[1].status, Status::Note, "codex isn't installed");
         let args = crate::SetupArgs::default();
+        let config = home.path().join("config.toml");
         let _ = crate::commands::setup::run(
             args,
             &env.setup,
+            crate::commands::setup::ProjectsStep::quiet(&config),
             &crate::paint::Painter::plain(),
             &mut Vec::new(),
         )
@@ -205,9 +207,11 @@ mod tests {
             (Status::Warn, "Codex skill")
         );
         let args = crate::SetupArgs::default();
+        let config = home.path().join("config.toml");
         let _ = crate::commands::setup::run(
             args,
             &env.setup,
+            crate::commands::setup::ProjectsStep::quiet(&config),
             &crate::paint::Painter::plain(),
             &mut Vec::new(),
         )
