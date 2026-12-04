@@ -2,7 +2,7 @@
 //! file, a coloured line per kind of change) and a tally.
 
 use std::collections::BTreeMap;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 use crate::HookCommand;
@@ -122,6 +122,35 @@ impl<'a> SetupReport<'a> {
         let path = self.painter.paths(&path.display().to_string());
         let text = self.painter.dim(&format!("backup {path}"));
         writeln!(self.out, "{INDENT}  {text}")
+    }
+
+    /// A heading for one of Monarch's own settings, kept in `path`.
+    pub fn section(&mut self, title: &str, path: &Path) -> io::Result<()> {
+        let path = self
+            .painter
+            .dim(&self.painter.paths(&path.display().to_string()));
+        writeln!(self.out, "\n{}  {path}", self.painter.heading(title))
+    }
+
+    /// A plain line under the current heading.
+    pub fn text(&mut self, text: &str) -> io::Result<()> {
+        writeln!(self.out, "{INDENT}{}", self.painter.dim(text))
+    }
+
+    /// One of Monarch's own settings met `kind`.
+    pub fn setting(&mut self, kind: ChangeKind, what: &str) -> io::Result<()> {
+        self.edited |= kind.edits();
+        self.line(kind, what)
+    }
+
+    /// Asks `question` and reads the answer's line from `input`.
+    pub fn ask(&mut self, question: &str, input: &mut dyn BufRead) -> io::Result<String> {
+        let mark = self.painter.fg("?", self.painter.theme().accent);
+        write!(self.out, "{INDENT}{mark} {question}: ")?;
+        self.out.flush()?;
+        let mut answer = String::new();
+        input.read_line(&mut answer)?;
+        Ok(answer)
     }
 
     /// Something the user does next.

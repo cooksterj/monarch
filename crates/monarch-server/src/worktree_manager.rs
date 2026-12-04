@@ -39,6 +39,7 @@ impl WorktreeManager {
         self.check(dir, request)?;
         let projects = ProjectsConfig {
             worktree_root: request.root.as_ref().map(PathBuf::from),
+            ..ProjectsConfig::default()
         };
         let path = projects.worktree_path(&repo, &name.replace('/', "-"));
         if path.exists() {

@@ -122,7 +122,8 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
 - Sidebar: no age per sub-agent; folds aren't kept across detaching.
 - Review: no staged/unstaged split, word diff, horizontal scroll, or note to an
   agent in another pane of the checkout.
-- Project picker: repositories with no pane open aren't listed; removing a worktree keeps its
+- Project picker: a repository with no pane open is listed only when it is directly inside a
+  `projects.roots` folder, and without its change badges; removing a worktree keeps its
   branch.
 - `prefix A` always opens a tab (no split placement); dividers show no handle while dragging.
 - The go-to filter keys (`b w i d`) act only on an empty query.

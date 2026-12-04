@@ -20,6 +20,7 @@ mod edit;
 mod explain;
 mod files;
 mod input;
+mod project_roots;
 mod read;
 mod session;
 mod worktrees;

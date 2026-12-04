@@ -91,8 +91,10 @@ pub enum ClientMsg {
     /// `worktree.create`); answered with `ServerMsg::WorktreeMade`.
     NewWorktree(NewWorktree),
     /// List the worktrees of every repository the session's panes work
-    /// in; answered with `ServerMsg::Worktrees`.
-    Worktrees,
+    /// in, then of every repository directly inside these folders
+    /// (`[projects].roots`, home already expanded); answered with
+    /// `ServerMsg::Worktrees`.
+    Worktrees(Vec<String>),
     /// Open a tab with a shell in this worktree directory.
     OpenWorktree(String),
     /// Remove this worktree (its branch stays); answered with

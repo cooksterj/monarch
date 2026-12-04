@@ -24,7 +24,8 @@ gesture or paste away from a program without the prefix first.
 Install it with Homebrew, the shell installer or from source (see the [README](../README.md#install)), then:
 
 ```sh
-monarch setup    # once: let Claude Code, Codex, Gemini CLI, Copilot and OpenCode report their state
+monarch setup    # once: let Claude Code, Codex, Gemini CLI, Copilot and OpenCode report their state,
+                 # and choose the folders whose repositories the project picker lists
 monarch doctor   # check everything is in place
 monarch          # attach to the session named main, starting it if needed
 monarch concept  # or to a session of your own: here, concept
@@ -224,8 +225,16 @@ monarch new feat/parser --agent claude      # --base main to branch from elsewhe
 
 Run inside Monarch, the tab just appears; outside, it attaches.
 
-**Projects**, `prefix s`: every worktree of every repository open in the session. `Enter` opens
-one (focusing its pane, or opening a tab there); `Ctrl-x` twice removes a worktree.
+**Projects**, `prefix s`: every worktree of every repository open in the session, then every
+repository directly inside the folders in `projects.roots`, even with no pane open. `Enter` opens
+one (focusing its pane, or opening a tab there); `Ctrl-x` twice removes a worktree. `monarch setup`
+asks for those folders the first time, suggesting ones that hold repositories; set them any time
+with `monarch setup --project-roots ~/src,~/work` (`-` for none) or in the config:
+
+```toml
+[projects]
+roots = ["~/src", "~/work"]
+```
 
 **Review**, `prefix v`: the focused pane's uncommitted changes, file by file with a diff
 highlighted as code (added and removed lines on a green or red tint). When the pane runs an agent, `c` writes a note on the hunk at the top of the diff and
@@ -413,6 +422,7 @@ take effect for the next session you start; a running server keeps the values it
 | `session.default_name` | `"main"` | the session `monarch` attaches to |
 | `session.resume_agents` | `true` | restore relaunches agents; off, their panes come back as shells in the same directory |
 | `projects.worktree_root` | beside the repo | where new worktrees go |
+| `projects.roots` | `[]` | folders whose git repositories the project picker lists even with no pane open (only those directly inside); `~/` is your home |
 | `agents.<id>.command` | `claude`, `codex`, `gemini`, `opencode`, `cursor-agent`, `copilot`, `amp` | the program `--agent`, `monarch new --agent`, `prefix A` and `prefix N` run; a wrapper script works and is recognised by name |
 | `agents.<id>.args` | `["--session-id", "{session_id}"]` / `[]` | its arguments for a new session; `{session_id}` makes Monarch choose a UUID so the pane can be resumed |
 | `agents.<id>.resume_args` | `["--resume", "{session_id}"]` / `["resume", "{session_id}"]` | arguments to resume after a restart; an argument naming `{session_id}` is left out when no id is known (Codex before its hooks report one); empty means start a new session instead |

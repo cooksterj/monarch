@@ -10,7 +10,7 @@ use crate::{OverlayKey, ProjectPicker, ProjectStep};
 impl AttachApp {
     /// `prefix s`: opens the picker; it fills in when the server answers.
     pub(super) fn open_projects(&mut self) {
-        let _ = self.link.send(&ClientMsg::Worktrees);
+        let _ = self.link.send(&self.worktrees_msg());
         self.popups.projects = Some(ProjectPicker::default());
         self.focus.set_overlay(true);
         self.dirty = true;
@@ -31,7 +31,7 @@ impl AttachApp {
             Ok(path) => {
                 self.say(&format!("removed {path} (its branch is kept)"));
                 if self.popups.projects.is_some() {
-                    let _ = self.link.send(&ClientMsg::Worktrees);
+                    let _ = self.link.send(&self.worktrees_msg());
                 }
             }
             Err(why) => {
@@ -70,6 +70,11 @@ impl AttachApp {
                 let _ = self.link.send(&msg);
             }
         }
+    }
+
+    /// The request for the picker's list, with `[projects].roots`.
+    fn worktrees_msg(&self) -> ClientMsg {
+        ClientMsg::Worktrees(self.opts.project_roots.clone())
     }
 
     fn close_projects(&mut self) {

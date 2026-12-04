@@ -10,8 +10,10 @@ use monarch_proto::{NewWorktree, ServerMsg};
 use crate::ServerContext;
 
 /// Lists the session's worktrees in the background for client `id`.
-pub(super) fn list(ctx: &Arc<ServerContext>, id: ClientId) {
-    answer(ctx, id, |ctx| ServerMsg::Worktrees(ctx.worktree_list()));
+pub(super) fn list(ctx: &Arc<ServerContext>, id: ClientId, roots: Vec<String>) {
+    answer(ctx, id, move |ctx| {
+        ServerMsg::Worktrees(ctx.worktree_list(&roots))
+    });
 }
 
 /// Removes the worktree at `path` in the background; tells client `id`.

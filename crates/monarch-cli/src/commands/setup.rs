@@ -7,6 +7,7 @@
 //! place and duplicates dropped. Every write is preceded by a backup.
 
 mod owned_setup;
+mod projects_step;
 mod setup_report;
 
 use std::io::Write;
@@ -17,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::Context;
 
 use self::owned_setup::{plugin_file, setup_plugin, setup_skill};
+pub(crate) use self::projects_step::ProjectsStep;
 use self::setup_report::SetupReport;
 use crate::paint::Painter;
 use crate::setup::{
@@ -123,6 +125,7 @@ fn program(exe: &Path, path: Option<&std::ffi::OsStr>) -> (PathBuf, PathBuf) {
 pub(crate) fn run(
     args: SetupArgs,
     env: &SetupEnv,
+    projects: ProjectsStep<'_>,
     painter: &Painter,
     out: &mut dyn Write,
 ) -> anyhow::Result<ExitCode> {
@@ -132,6 +135,9 @@ pub(crate) fn run(
         if let Err(e) = setup_agent(agent, args, env, &mut report) {
             report.failed(&format!("{e:#}"))?;
         }
+    }
+    if let Err(e) = projects.run(args, &mut report) {
+        report.note(&format!("project roots not set: {e:#}"))?;
     }
     Ok(if report.finish()? {
         ExitCode::SUCCESS
@@ -267,7 +273,9 @@ mod tests {
 
     fn run_with(args: SetupArgs, env: &SetupEnv) -> (String, ExitCode) {
         let mut out = Vec::new();
-        let code = run(args, env, &Painter::plain(), &mut out).expect("runs");
+        let config = env.agents.with_file_name("config.toml");
+        let projects = ProjectsStep::quiet(&config);
+        let code = run(args, env, projects, &Painter::plain(), &mut out).expect("runs");
         (String::from_utf8(out).expect("utf8"), code)
     }
 

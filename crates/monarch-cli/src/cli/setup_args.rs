@@ -23,10 +23,10 @@ mod tests {
     fn parses_setup_flags() {
         let cli =
             Cli::try_parse_from(["monarch", "setup", "--dry-run", "--uninstall"]).expect("parses");
-        let Some(Command::Setup(args)) = cli.command else {
+        let Some(Command::Setup(cmd)) = cli.command else {
             panic!("not setup");
         };
-        assert!(args.dry_run && args.uninstall);
+        assert!(cmd.args.dry_run && cmd.args.uninstall);
         assert!(Cli::try_parse_from(["monarch", "setup", "--force"]).is_err());
     }
 }

@@ -99,7 +99,7 @@ fn handle(ctx: &Arc<ServerContext>, id: ClientId, msg: ClientMsg) -> bool {
             line,
         } => review::edit(ctx, pane, &path, &editor, line),
         ClientMsg::NewWorktree(request) => worktree::request(ctx, id, request),
-        ClientMsg::Worktrees => worktree::list(ctx, id),
+        ClientMsg::Worktrees(roots) => worktree::list(ctx, id, roots),
         ClientMsg::OpenWorktree(path) => worktree::open(ctx, &path),
         ClientMsg::RemoveWorktree(path) => worktree::remove(ctx, id, path),
         ClientMsg::Send { pane, text, enter } => review::send(ctx, pane, text, enter),
