@@ -96,7 +96,9 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
   clicks, drag/double/triple-click copy, `"+y` in vim, `prefix m`, Shift+drag native selection.
 - **Spike 2**: replay recorded Claude Code/Codex transcripts through `OscTap`; measure the overhead
   of a 200 MB `cat`; how Claude Code probes OSC 7501.
-- **Spike 4**: a second client over `ssh localhost`; ten real idle `claude` panes.
+- **Spike 4**: ten real idle `claude` panes. (A second client over `ssh localhost` passed on
+  2026-12-03: shared screen and input, a stalled client catches up without slowing the other, and
+  Monarch adds nothing measurable to SSH's own key-to-echo time.)
 - **Restore**: a real `claude` conversation resumes after `kill -9` of the server.
 
 ## Known gaps
@@ -114,6 +116,8 @@ forwarding, bells), dropped on 2026-10-25 because the sidebar and inbox are the 
 - Copy mode: search runs under the pane lock; line numbers drift once full scrollback drops lines.
 
 **Server and sessions**
+- A second client attaching while the first run's first client is still open shows the welcome
+  again: the `welcomed` marker is written when that first attach ends.
 - The client starts the server with its own environment and working directory.
 - Server-side settings (`[terminal]`, `[agents]`) apply only when a server starts; config is per
   client, so two clients may use different keys.
