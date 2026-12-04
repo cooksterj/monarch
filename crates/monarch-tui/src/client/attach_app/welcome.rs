@@ -1,12 +1,19 @@
 //! The welcome screen: opened on the first attach (or from the palette),
 //! animated while open, closed by any key.
 
+use std::path::Path;
 use std::time::{Instant, SystemTime};
 
 use super::AttachApp;
 use crate::{WELCOME_STEP, WelcomeState};
 
 impl AttachApp {
+    /// Shows the welcome on the first attach and marks it shown at once.
+    pub(super) fn first_welcome(&mut self, marker: &Path) {
+        self.open_welcome();
+        remember(marker);
+    }
+
     /// Shows the welcome.
     pub(super) fn open_welcome(&mut self) {
         let now = Instant::now();
@@ -41,5 +48,31 @@ impl AttachApp {
             self.glyphs.next_frame = now + WELCOME_STEP;
         }
         true
+    }
+}
+
+/// Creates `marker`, the sign that the welcome has been shown, once it
+/// opens. If that fails the welcome shows again next time, which beats
+/// never showing it.
+fn remember(marker: &Path) {
+    if let Some(dir) = marker.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(marker, "");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remembering_creates_the_marker_and_its_directory() {
+        let dir = tempfile::tempdir().expect("dir");
+        let marker = dir.path().join("state/monarch/welcomed");
+        remember(&marker);
+        assert!(marker.exists());
+        remember(&marker);
+        assert!(marker.exists(), "again is harmless");
+        remember(Path::new("/nonexistent-root/x/welcomed"));
     }
 }

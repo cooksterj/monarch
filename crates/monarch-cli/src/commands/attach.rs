@@ -44,12 +44,9 @@ pub(crate) fn run(
         let unwelcomed = std::mem::take(&mut first)
             .then(StateFile::root)
             .and_then(|root| unwelcomed(&root.ok()?));
-        opts.welcome = unwelcomed.is_some();
+        opts.welcome = unwelcomed;
         ensure_server(&session, &socket, &args.agents)?;
         let outcome = AttachApp::attach(&opts, Arc::clone(&lister), &mut host)?;
-        if let Some(marker) = unwelcomed {
-            remember(&marker);
-        }
         match outcome {
             AttachOutcome::Switch(next) => session = next,
             outcome => {
@@ -61,21 +58,12 @@ pub(crate) fn run(
     Ok(ExitCode::SUCCESS)
 }
 
-/// The marker to write after the first attach on this machine, when
-/// Monarch's state directory `root` doesn't have it yet. Nothing is
-/// written here: an attach that fails must not use up the welcome.
+/// The marker the client writes once it opens the welcome, when Monarch's
+/// state directory `root` doesn't have it yet. Nothing is written here: an
+/// attach that fails must not use up the welcome.
 fn unwelcomed(root: &Path) -> Option<PathBuf> {
     let marker = root.join("welcomed");
     (!marker.exists()).then_some(marker)
-}
-
-/// Writes `marker` once the welcome has been shown. If that fails the
-/// welcome shows again next time, which beats never showing it.
-fn remember(marker: &Path) {
-    if let Some(dir) = marker.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(marker, "");
 }
 
 /// Panes carry `MONARCH_PANE`. A client started inside one reads the very
@@ -119,7 +107,8 @@ mod tests {
         let root = dir.path().join("state/monarch");
         let marker = unwelcomed(&root).expect("first attach");
         assert!(!root.exists(), "nothing written before the attach");
-        remember(&marker);
+        std::fs::create_dir_all(&root).expect("root");
+        std::fs::write(&marker, "").expect("the client writes it");
         assert_eq!(unwelcomed(&root), None, "never again");
     }
 

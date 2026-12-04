@@ -151,8 +151,8 @@ impl AttachApp {
             last_draw: Instant::now() - FRAME,
             first_frame: Some(Instant::now() + FIRST_FRAME_WAIT),
         };
-        if opts.welcome {
-            app.open_welcome();
+        if let Some(marker) = &opts.welcome {
+            app.first_welcome(marker);
         }
         Ok(app)
     }
