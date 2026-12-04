@@ -11,8 +11,8 @@ use monarch_proto::AgentReport;
 use super::StateEngine;
 
 impl StateEngine {
-    /// Longest message kept, in bytes (a request line is 64 KiB).
-    pub const MAX_SAID: usize = 64 * 1024;
+    /// Longest message kept, in bytes: what a hook sends at most.
+    pub const MAX_SAID: usize = AgentReport::MAX_TEXT;
 
     /// The full text of `pane`'s last answer, if its hooks sent one.
     #[must_use]
@@ -32,13 +32,7 @@ impl StateEngine {
             return;
         }
         let mut text = text.to_owned();
-        if text.len() > Self::MAX_SAID {
-            let cut = (0..=Self::MAX_SAID)
-                .rev()
-                .find(|i| text.is_char_boundary(*i))
-                .unwrap_or(0);
-            text.truncate(cut);
-        }
+        AgentReport::clip_text(&mut text, Self::MAX_SAID);
         self.said.insert(pane, text);
     }
 }

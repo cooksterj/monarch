@@ -14,8 +14,10 @@ use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec, LinesCodecError};
 
 use crate::{ServerContext, ServerError};
 
-/// Longest request line accepted, in bytes.
-pub const MAX_REQUEST: usize = 64 * 1024;
+/// Longest request line accepted, in bytes: a report's text is at most
+/// [`AgentReport::MAX_TEXT`](monarch_proto::AgentReport::MAX_TEXT), and
+/// JSON escaping can make it six times longer.
+pub const MAX_REQUEST: usize = 1024 * 1024;
 
 /// Serves API requests (`agent.report`, …) until the caller hangs up.
 #[derive(Debug, Clone, Copy, Default)]

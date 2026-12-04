@@ -51,6 +51,31 @@ impl AgentReport {
     /// The API method name.
     pub const METHOD: &'static str = "agent.report";
 
+    /// Most bytes of text an activity carries: a prompt or an agent's
+    /// whole last message, as `agent.read` gives it, up to this. Keeps
+    /// every report well inside the server's request limit.
+    pub const MAX_TEXT: usize = 64 * 1024;
+
+    /// This report with its own and its sub-agent's activity cut to
+    /// [`Self::MAX_TEXT`] bytes, so a pasted log or a long answer still
+    /// reaches the server.
+    #[must_use]
+    pub fn clipped(mut self) -> Self {
+        let sub = self.subagent.as_mut().and_then(|s| s.activity.as_mut());
+        for text in self.activity.iter_mut().chain(sub) {
+            Self::clip_text(text, Self::MAX_TEXT);
+        }
+        self
+    }
+
+    /// Cuts `text` to at most `max` bytes, on a character boundary.
+    pub fn clip_text(text: &mut String, max: usize) {
+        if text.len() > max {
+            let cut = (0..=max).rev().find(|i| text.is_char_boundary(*i));
+            text.truncate(cut.unwrap_or(0));
+        }
+    }
+
     /// A report from `agent` in `pane` that changes nothing yet.
     #[must_use]
     pub fn new(pane: PaneId, agent: AgentId) -> Self {
@@ -80,6 +105,37 @@ impl AgentReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_text_is_clipped_on_a_character_boundary() {
+        let long = "é".repeat(AgentReport::MAX_TEXT);
+        let report = AgentReport {
+            activity: Some(long.clone()),
+            subagent: Some(crate::SubagentReport {
+                id: "a1".into(),
+                kind: None,
+                label: None,
+                state: None,
+                activity: Some(long),
+            }),
+            ..AgentReport::new(PaneId(1), AgentId::new("claude"))
+        }
+        .clipped();
+        let text = report.activity.expect("kept");
+        assert_eq!(
+            text.len(),
+            AgentReport::MAX_TEXT,
+            "two-byte characters fill it"
+        );
+        let sub = report.subagent.and_then(|s| s.activity).expect("sub kept");
+        assert_eq!(sub, text);
+        let mut short = String::from("ok");
+        AgentReport::clip_text(&mut short, 1);
+        assert_eq!(short, "o");
+        let mut odd = String::from("é");
+        AgentReport::clip_text(&mut odd, 1);
+        assert_eq!(odd, "", "never half a character");
+    }
 
     #[test]
     fn only_set_fields_are_sent() {
