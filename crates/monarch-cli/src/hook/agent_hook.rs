@@ -35,6 +35,10 @@ impl<'a> AgentHook<'a> {
     /// know it), or `None` for events that change nothing (an idle
     /// reminder).
     pub fn report(&self, pane: Option<PaneId>) -> Option<AgentReport> {
+        self.unclipped(pane).map(AgentReport::clipped)
+    }
+
+    fn unclipped(&self, pane: Option<PaneId>) -> Option<AgentReport> {
         let base = AgentReport {
             pane,
             session_id: self.field("session_id").map(str::to_owned),
@@ -258,6 +262,25 @@ mod tests {
         assert_eq!(report(&post), Some((Some(AgentState::Working), None)));
         let stop = json!({"hook_event_name": "Stop", "last_assistant_message": "Fixed it."});
         assert_eq!(report(&stop), says(AgentState::Done, "Fixed it."));
+    }
+
+    #[test]
+    fn a_pasted_log_or_a_long_answer_is_clipped_not_lost() {
+        let long = "x".repeat(AgentReport::MAX_TEXT * 2);
+        for event in [
+            json!({"hook_event_name": "UserPromptSubmit", "prompt": long}),
+            json!({"hook_event_name": "Stop", "last_assistant_message": long}),
+        ] {
+            let sent = AgentHook::new(AgentId::new("claude"), &event)
+                .report(Some(PaneId(1)))
+                .expect("a report");
+            let line = serde_json::to_string(&sent).expect("json");
+            assert_eq!(sent.activity.map(|a| a.len()), Some(AgentReport::MAX_TEXT));
+            assert!(
+                line.len() < 2 * AgentReport::MAX_TEXT,
+                "fits a request line"
+            );
+        }
     }
 
     #[test]

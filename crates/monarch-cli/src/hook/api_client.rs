@@ -13,8 +13,10 @@ use serde::de::DeserializeOwned;
 
 /// How long any step may take before the caller gives up.
 const TIMEOUT: Duration = Duration::from_secs(2);
-/// Longest answer line read.
-const MAX_LINE: u64 = 64 * 1024;
+/// Longest answer line read: room for every pane's screen in
+/// `agent.explain` or an agent's whole last message in `agent.read`, but
+/// a broken server still cannot fill memory.
+const MAX_LINE: u64 = 16 * 1024 * 1024;
 
 /// One connection that has completed the JSON hello.
 pub(crate) struct ApiClient {
@@ -81,11 +83,21 @@ impl ApiClient {
     fn receive<T: DeserializeOwned>(&mut self) -> anyhow::Result<T> {
         let mut line = String::new();
         Read::take(&mut self.reader, MAX_LINE).read_line(&mut line)?;
-        if line.is_empty() {
-            bail!("the server closed the connection");
-        }
+        whole(&line, MAX_LINE)?;
         Ok(serde_json::from_str(&line)?)
     }
+}
+
+/// Fails unless `line` is a whole answer: not empty (the server hung up)
+/// and not cut off at `limit` bytes before its end.
+fn whole(line: &str, limit: u64) -> anyhow::Result<()> {
+    if line.is_empty() {
+        bail!("the server closed the connection");
+    }
+    if !line.ends_with('\n') && line.len() as u64 >= limit {
+        bail!("the server's answer is longer than {limit} bytes");
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -97,7 +109,7 @@ mod tests {
 
     /// A server that acks the hello and answers one request with `answer`.
     fn serve(
-        answer: &'static str,
+        answer: impl Into<String>,
     ) -> (
         tempfile::TempDir,
         std::path::PathBuf,
@@ -106,6 +118,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("dir");
         let path = dir.path().join("s.sock");
         let listener = UnixListener::bind(&path).expect("bind");
+        let answer = answer.into();
         let handle = thread::spawn(move || {
             let (stream, _) = listener.accept().expect("accept");
             let mut reader = BufReader::new(stream.try_clone().expect("clone"));
@@ -151,5 +164,27 @@ mod tests {
         let answer: serde_json::Value = client.request("x.y", &()).expect("answer");
         assert_eq!(answer["n"], 3);
         assert!(ApiClient::connect(Path::new("/nonexistent/monarch.sock")).is_err());
+    }
+
+    #[test]
+    fn answers_longer_than_64_kib_arrive_whole() {
+        let big = "x".repeat(300 * 1024);
+        let (_dir, path, _server) = serve(format!("{{\"id\":1,\"result\":{{\"s\":\"{big}\"}}}}\n"));
+        let mut client = ApiClient::connect(&path).expect("connect");
+        let answer: serde_json::Value = client.request("agent.explain", &()).expect("answer");
+        assert_eq!(answer["s"].as_str().map(str::len), Some(big.len()));
+    }
+
+    #[test]
+    fn a_cut_off_or_missing_answer_says_so() {
+        assert!(whole("{}\n", 3).is_ok());
+        let err = whole("{\"s\":\"abc", 9).expect_err("cut off");
+        assert!(err.to_string().contains("longer than 9 bytes"), "{err}");
+        let err = whole("", 9).expect_err("hung up");
+        assert!(err.to_string().contains("closed"), "{err}");
+        assert!(
+            whole("{\"s\"", 9).is_ok(),
+            "short and unended: the parser's to judge"
+        );
     }
 }
