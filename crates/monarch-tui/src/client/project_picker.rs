@@ -3,12 +3,17 @@
 
 use monarch_core::{Action, PaneId};
 use monarch_proto::WorktreeEntry;
+use unicode_width::UnicodeWidthStr;
 
 use super::{Picker, PickerItem, PickerStep, ProjectStep};
 use crate::OverlayKey;
+use crate::widgets::fit_text;
 
 const TITLE: &str = "projects";
 const KEYS: &str = " ↑↓ move · enter open · ctrl-x remove · esc close ";
+/// The widest the project column gets: a longer name is cut with `…`, so
+/// one long name doesn't push every branch to the right.
+const PROJECT_WIDTH: usize = 24;
 
 /// The worktrees and the search over them; a removal waits for a second
 /// Ctrl-x. Pure data.
@@ -33,7 +38,9 @@ impl Default for ProjectPicker {
 impl ProjectPicker {
     /// Shows `entries`; `focus` is the focused pane, marked "here".
     pub fn load(&mut self, entries: Vec<WorktreeEntry>, focus: Option<PaneId>) {
-        let items = entries.iter().map(|e| item(e, focus)).collect();
+        let width = entries.iter().map(|e| e.project.width()).max().unwrap_or(0);
+        let width = width.min(PROJECT_WIDTH);
+        let items = entries.iter().map(|e| item(e, width, focus)).collect();
         self.picker = Picker::new(TITLE, items).with_text(KEYS, "no worktrees");
         self.entries = entries;
         self.confirm = None;
@@ -102,9 +109,10 @@ impl ProjectPicker {
     }
 }
 
-/// A row: `project  branch`, with its badge (`+3 −1 ↑2`) and what is there
-/// at the right.
-fn item(entry: &WorktreeEntry, focus: Option<PaneId>) -> PickerItem {
+/// A row: the project in a column `width` wide, then the branch, so every
+/// branch starts in the same place; its badge (`+3 −1 ↑2`) and what is
+/// there at the right.
+fn item(entry: &WorktreeEntry, width: usize, focus: Option<PaneId>) -> PickerItem {
     let branch = entry.branch.as_deref().unwrap_or("(detached)");
     let panes = match entry.panes.len() {
         _ if focus.is_some_and(|f| entry.panes.contains(&f)) => "here".to_owned(),
@@ -120,11 +128,18 @@ fn item(entry: &WorktreeEntry, focus: Option<PaneId>) -> PickerItem {
         .collect::<Vec<_>>()
         .join(" · ");
     PickerItem {
-        label: format!("{}  {branch}", entry.project),
+        label: format!("{}  {branch}", column(&entry.project, width)),
         detail,
         // Never run: Enter is handled here, by entry.
         action: Action::Projects,
     }
+}
+
+/// `text` cut to `width` columns, then padded to exactly that.
+fn column(text: &str, width: usize) -> String {
+    let fitted = fit_text(text, width);
+    let pad = width.saturating_sub(fitted.width());
+    format!("{fitted}{}", " ".repeat(pad))
 }
 
 #[cfg(test)]
@@ -185,6 +200,45 @@ mod tests {
         assert_eq!(
             ProjectPicker::default().picker().text().map(|t| t.1),
             Some("reading worktrees…")
+        );
+    }
+
+    #[test]
+    fn branches_line_up_after_a_column_of_projects() {
+        let named = |project: &str, branch: &str| WorktreeEntry {
+            project: project.into(),
+            ..entry(&format!("/src/{project}"), branch, true, &[])
+        };
+        let mut p = ProjectPicker::default();
+        p.load(
+            vec![
+                named("app", "main"),
+                named("monarch-mux", "feat/x"),
+                named("ü", "dev"),
+            ],
+            None,
+        );
+        let labels: Vec<_> = p.picker().rows().map(|(i, _)| i.label.clone()).collect();
+        assert_eq!(
+            labels,
+            [
+                "app          main",
+                "monarch-mux  feat/x",
+                "ü            dev"
+            ]
+        );
+        let long = "a-very-long-repository-name-indeed";
+        p.load(vec![named(long, "main"), named("app", "dev")], None);
+        let labels: Vec<_> = p.picker().rows().map(|(i, _)| i.label.clone()).collect();
+        // The branch's column on screen: the label's width before it.
+        let starts: Vec<_> = labels
+            .iter()
+            .map(|l| l.rsplit_once("  ").map(|(before, _)| before.width()))
+            .collect();
+        assert_eq!(starts[0], starts[1], "{labels:?}");
+        assert!(
+            labels[0].contains('…'),
+            "cut at {PROJECT_WIDTH} columns: {labels:?}"
         );
     }
 
