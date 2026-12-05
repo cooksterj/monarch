@@ -10,6 +10,23 @@ they need polishing.
 
 ## [Unreleased]
 
+## [0.1.11](https://github.com/cooksterj/monarch/compare/v0.1.10...v0.1.11) - 2026-12-05
+
+### Added
+
+- *(projects)* the project picker lists repositories in your project folders, asked at setup ([#210](https://github.com/cooksterj/monarch/pull/210))
+- *(tui)* fold sidebar projects and sub-agents, never hiding what needs you ([#205](https://github.com/cooksterj/monarch/pull/205))
+- *(agents)* a turn that ends with work still running shows Background, not Done ([#203](https://github.com/cooksterj/monarch/pull/203))
+- *(agents)* OpenCode reports its state through a plugin monarch setup installs ([#201](https://github.com/cooksterj/monarch/pull/201))
+
+### Fixed
+
+- *(tui)* the welcome shows once, even to a client attached while it is open ([#209](https://github.com/cooksterj/monarch/pull/209))
+- *(api)* a pasted log or a long answer no longer loses the agent's state ([#208](https://github.com/cooksterj/monarch/pull/208))
+- *(tui)* the wheel scrolls the pane under the pointer, not only the focused one ([#206](https://github.com/cooksterj/monarch/pull/206))
+- *(tui)* prefix A takes a first prompt instead of searching the agents ([#204](https://github.com/cooksterj/monarch/pull/204))
+- *(tui)* the project picker lines branches up in a column after the projects ([#211](https://github.com/cooksterj/monarch/pull/211))
+
 ## [0.1.10](https://github.com/cooksterj/monarch/compare/v0.1.9...v0.1.10) - 2026-12-02
 
 ### Added
