@@ -10,6 +10,12 @@ they need polishing.
 
 ## [Unreleased]
 
+## [0.1.12](https://github.com/cooksterj/monarch/compare/v0.1.11...v0.1.12) - 2026-12-05
+
+### Other
+
+- *(readme)* point the latest release at v0.1.11 ([#212](https://github.com/cooksterj/monarch/pull/212))
+
 ## [0.1.11](https://github.com/cooksterj/monarch/compare/v0.1.10...v0.1.11) - 2026-12-05
 
 ### Added
